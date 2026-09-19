@@ -46,7 +46,7 @@ The `TranslateModule`, `TranslateService`, `TranslatePipe` and `TranslateDirecti
 1. `import { TranslateService } from '@ngx-translate/core';` will be replaced with `import { TranslocoService } from '@jsverse/transloco';`
 2. `import { TranslateModule, TranslateLoader } from '@ngx-translate/core';` will be replaced with
    `import { TranslateLoader } from '@ngx-translate/core';`
-   `import { TranslocoModule } from '@jsverse/transloco';`
+   `import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';`
 3. `import { TranslateService } from '@ngx-translate/core';` and `import { TranslatePipe } from '@ngx-translate/core';` will be replaced with `import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';`
 
 ### Injections
@@ -88,11 +88,11 @@ These members are left as they are, and each use is printed with its file and li
 
 ### Modules
 
-`TranslateModule` & `TranslateModule.forChild(...)` & `TranslateModule.forRoot(...)` will be replaced with `TranslocoModule`
+`TranslateModule` & `TranslateModule.forChild(...)` & `TranslateModule.forRoot(...)` will be replaced with `TranslocoDirective, TranslocoPipe`
 
 ##### Examples:
 
-1. `TranslateModule.forChild({ loader: { provide: TranslateLoader, useFactory: HttpLoaderFactory, deps: [HttpClient] } })` will be replaced with `TranslocoModule`
+1. `TranslateModule.forChild({ loader: { provide: TranslateLoader, useFactory: HttpLoaderFactory, deps: [HttpClient] } })` will be replaced with `TranslocoDirective, TranslocoPipe`
 
 ### Specs
 

@@ -91,7 +91,7 @@ describe('runMigrateNgxTranslate', () => {
     runMigrateNgxTranslate({ input: 'app' });
 
     expect(read('app/a.ts')).toBe(
-      `import { TranslocoModule } from '@jsverse/transloco';\n`,
+      `import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';\n`,
     );
   });
 

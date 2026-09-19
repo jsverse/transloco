@@ -6,8 +6,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest';
 
+import { applyMatcher } from './apply-matcher';
 import { migrateNgxTranslate } from './migrate-ngx-translate';
-import { PIPE_IN_BINDING_REGEX, PIPE_REGEX } from './migration-matchers';
+import {
+  PIPE_IN_BINDING_REGEX,
+  PIPE_REGEX,
+  generateMatchers,
+} from './migration-matchers';
 
 describe('ngx-translate migration', () => {
   let dir: string;
@@ -230,6 +235,57 @@ describe('ngx-translate migration', () => {
         );
         expect(updatedContent).toBe(expectedContent);
       }
+    });
+  });
+
+  describe('Modules', () => {
+    const migrateModules = (source: string) => {
+      const { tsReplacements } = generateMatchers();
+
+      return tsReplacements
+        .filter(({ step }) => step === 'modules' || step === 'imports')
+        .flatMap(({ matchers }) => matchers)
+        .reduce(applyMatcher, source);
+    };
+
+    it(`GIVEN a module importing TranslateModule.forRoot
+        WHEN the modules and imports steps run
+        THEN it imports the standalone directive and pipe instead`, () => {
+      const result = migrateModules(
+        [
+          `import { TranslateModule } from '@ngx-translate/core';`,
+          ``,
+          `@NgModule({ imports: [TranslateModule.forRoot()] })`,
+          `export class AppModule {}`,
+        ].join('\n'),
+      );
+
+      expect(result).toContain(
+        `import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';`,
+      );
+      expect(result).toContain(`imports: [TranslocoDirective, TranslocoPipe]`);
+      expect(result).not.toContain('TranslocoModule');
+    });
+
+    it(`GIVEN a module importing TranslateModule next to other ngx-translate symbols
+        WHEN the modules and imports steps run
+        THEN the other symbols stay and the standalone directive and pipe are imported`, () => {
+      const result = migrateModules(
+        [
+          `import { TranslateModule, TranslateLoader } from '@ngx-translate/core';`,
+          ``,
+          `@NgModule({ imports: [TranslateModule.forChild()] })`,
+          `export class FeatureModule {}`,
+        ].join('\n'),
+      );
+
+      expect(result).toContain(
+        `import { TranslateLoader } from '@ngx-translate/core';`,
+      );
+      expect(result).toContain(
+        `import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';`,
+      );
+      expect(result).toContain(`imports: [TranslocoDirective, TranslocoPipe]`);
     });
   });
 });

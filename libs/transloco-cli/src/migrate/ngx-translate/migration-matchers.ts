@@ -145,7 +145,7 @@ export function generateMatchers() {
         : // Not the one of an import, whose braces are followed by `from`.
           content.replace(
             /(?<![a-zA-Z])TranslateModule(?![^{}]*}\s*from\b)(\.(forRoot|forChild)\(({[^}]*})*[^)]*\))?/g,
-            'TranslocoModule',
+            counterparts.TranslateModule,
           ),
   };
 
@@ -318,9 +318,12 @@ function statementEnd(content: string, from: number) {
   return -1;
 }
 
-/** The ngx-translate symbols that have a Transloco counterpart. */
+/**
+ * The ngx-translate symbols that have a Transloco counterpart. The module has
+ * two, the standalone directive and pipe, as `TranslocoModule` is deprecated.
+ */
 const counterparts: Record<string, string> = {
-  TranslateModule: 'TranslocoModule',
+  TranslateModule: 'TranslocoDirective, TranslocoPipe',
   TranslateService: 'TranslocoService',
   TranslatePipe: 'TranslocoPipe',
   TranslateDirective: 'TranslocoDirective',
@@ -368,8 +371,16 @@ function migrateImports(content: string) {
 
         if (!counterpart) return true;
 
-        add(alias ? `${counterpart} as ${alias}` : counterpart);
-        if (!alias) renamed.push(name);
+        if (alias) {
+          // One alias can't stand for two symbols, so it keeps the module.
+          const single =
+            name === 'TranslateModule' ? 'TranslocoModule' : counterpart;
+
+          add(`${single} as ${alias}`);
+        } else {
+          specifiers(counterpart).forEach(add);
+          renamed.push(name);
+        }
 
         return false;
       });
