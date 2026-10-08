@@ -3,6 +3,10 @@ import {
   migrateLangChangeHandlers,
   takeOutMarks,
 } from './lang-change-handlers';
+import {
+  importReExportedDeclarables,
+  reExportWarnings,
+} from './re-exported-declarables';
 
 /** An attribute of an element, with its value, quoted or not. */
 const ATTRIBUTE = `[^\\s=<>"'/]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'<>]+))?`;
@@ -143,10 +147,13 @@ export function generateMatchers() {
       hasUnreadTemplate(content)
         ? content
         : // Not the one of an import, whose braces are followed by `from`.
-          content.replace(
-            /(?<![a-zA-Z])TranslateModule(?![^{}]*}\s*from\b)(\.(forRoot|forChild)\(({[^}]*})*[^)]*\))?/g,
-            counterparts.TranslateModule,
+          importReExportedDeclarables(
+            content.replace(
+              /(?<![a-zA-Z])TranslateModule(?![^{}]*}\s*from\b)(\.(forRoot|forChild)\(({[^}]*})*[^)]*\))?/g,
+              counterparts.TranslateModule,
+            ),
           ),
+    warn: (content: string) => reExportWarnings(content),
   };
 
   const imports = {

@@ -94,6 +94,26 @@ These members are left as they are, and each use is printed with its file and li
 
 1. `TranslateModule.forChild({ loader: { provide: TranslateLoader, useFactory: HttpLoaderFactory, deps: [HttpClient] } })` will be replaced with `TranslocoDirective, TranslocoPipe`
 
+> ⚠️ The configuration passed to `forRoot(...)` / `forChild(...)` is dropped: Transloco is configured with
+> `provideTransloco(...)` instead. Set it up once with `ng add @jsverse/transloco`, and move any custom loader
+> or scope over by hand.
+
+An NgModule may re-export a module it never imported, but it may not re-export a standalone directive or pipe
+it does not import. So when `TranslateModule` sits in an `exports` array, the migration adds the replacements to
+the sibling `imports` as well:
+
+```ts
+@NgModule({ exports: [CommonModule, TranslateModule] })
+// becomes
+@NgModule({
+  exports: [CommonModule, TranslocoDirective, TranslocoPipe],
+  imports: [TranslocoDirective, TranslocoPipe],
+})
+```
+
+An `imports` that is not an array literal - a shared constant, or a spread that may carry one of its own - is
+left untouched, so those modules need the import added by hand.
+
 ### Specs
 
 The [Imports](#imports) and [Modules](#modules) of the spec files are migrated, and the `TranslateService` and `TranslatePipe` left in them are replaced with `TranslocoService`. Their service calls are left as they are, so check them by hand.
