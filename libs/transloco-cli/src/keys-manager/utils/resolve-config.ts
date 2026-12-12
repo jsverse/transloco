@@ -181,7 +181,7 @@ function checkOutputDefault(
       const fallback = path.resolve(defaultFolder);
       console.warn(
         `Transloco ${command}: The translations folder of the config, ${fromCwd(folder)}, is outside project '${project}' (${fromCwd(projectRoot)}). ${command === 'find' ? 'Reading' : 'Writing to'} ${fromCwd(fallback)} instead.\n` +
-          `To use another folder, pass ${command === 'find' ? '--translations-path' : '--output'}, set keysManager.${field}, or put a Transloco config in ${fromCwd(projectRoot)} whose rootTranslationsPath, relative to the working directory, is in it.`,
+          `To use another folder, pass ${command === 'find' ? '--translations-path' : '--output, set keysManager.output,'} or put a Transloco config in ${fromCwd(projectRoot)} whose rootTranslationsPath, relative to the working directory, is in it.`,
       );
       config[field] = fallback;
 
