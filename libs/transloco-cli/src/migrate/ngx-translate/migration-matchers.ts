@@ -231,7 +231,7 @@ const CONTROL_FLOW_HEADER =
 
 /** A string of a template expression, or a `translate` pipe outside of one. */
 const STRING_OR_PIPE =
-  /('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(?<!\|)(\|\s*)translate\b/g;
+  /('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|(?<!\|)(\|\s*)translate\b/g;
 
 /**
  * Renames the `translate` pipes in the headers of the control flow blocks and

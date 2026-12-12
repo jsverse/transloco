@@ -175,6 +175,22 @@ describe('migrateNgxTranslate', () => {
       ).toEqual([]);
     });
 
+    it(`GIVEN an @let whose template literal contains the text "| translate"
+        WHEN the migration runs
+        THEN the text of the literal is left as it is`, () => {
+      write(
+        'app/literal.component.html',
+        '@let label = `literal | translate`;\n<p>{{ label }}</p>\n',
+      );
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      expect(read('app/literal.component.html')).toBe(
+        '@let label = `literal | translate`;\n<p>{{ label }}</p>\n',
+      );
+    });
+
     it(`GIVEN a template with a translate pipe in an interpolation spread over lines
         WHEN the migration runs
         THEN the pipe is left and a warning names the file and the line`, () => {
