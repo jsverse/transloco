@@ -1899,6 +1899,47 @@ describe('migration-v9', () => {
     expect(config).not.toMatch(/(?<!\r)\n/);
   });
 
+  it(`GIVEN an app config with a template literal holding a provider on one line
+      WHEN the migration adds provideGlobalTranslateFn()
+      THEN the template literal is left as it was`, async () => {
+    const snippet = `  provideRouter(routes), provideGlobalTranslateFn()`;
+    const tree = await run((host) => {
+      host.create(
+        '/projects/bar/src/app/greeter.ts',
+        [
+          `import { translate } from '@jsverse/transloco';`,
+          `export const greet = () => translate('hello');`,
+        ].join('\n'),
+      );
+      host.overwrite(
+        '/projects/bar/src/app/app.config.ts',
+        [
+          `import { ApplicationConfig } from '@angular/core';`,
+          `import { provideTransloco } from '@jsverse/transloco';`,
+          ``,
+          `export const docs = \`\n${snippet}\n\`;`,
+          ``,
+          `export const appConfig: ApplicationConfig = {`,
+          `  providers: [`,
+          `    provideTransloco({ loader: Loader }),`,
+          `    provideRouter(routes),`,
+          `  ],`,
+          `};`,
+          ``,
+          `export const more = \`\n${snippet}\n\`;`,
+          ``,
+        ].join('\n'),
+      );
+    });
+
+    const config = tree.readContent('/projects/bar/src/app/app.config.ts');
+
+    expect(config.split(`\n${snippet}\n`)).toHaveLength(3);
+    expect(config).toContain(
+      `    provideRouter(routes),\n    provideGlobalTranslateFn(),`,
+    );
+  });
+
   it(`GIVEN an application that does not use the standalone functions
       WHEN the migration runs
       THEN no provider is added`, async () => {
@@ -3421,6 +3462,23 @@ describe('migration-v9 npm scripts', () => {
         '/scripts/cfg.cjs': `const utils = require('@jsverse/transloco-utils');`,
       },
       { lint: 'ng lint' },
+      {
+        listCli: true,
+        devDependencies: { '@jsverse/transloco-utils': '^8.0.0' },
+      },
+    );
+
+    expect(infos.join('\n')).not.toContain('no file imports it any more');
+  });
+
+  it(`GIVEN the utils package listed and an npm script requiring it
+      WHEN the migration runs
+      THEN it is not reported as removable`, async () => {
+    const { infos } = await runWith(
+      {},
+      {
+        config: `node -e "console.log(require('@jsverse/transloco-utils').getGlobalConfig())"`,
+      },
       {
         listCli: true,
         devDependencies: { '@jsverse/transloco-utils': '^8.0.0' },
