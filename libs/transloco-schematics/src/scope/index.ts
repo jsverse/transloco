@@ -9,6 +9,7 @@ import {
   mergeWith,
   empty,
   chain,
+  SchematicsException,
 } from '@angular-devkit/schematics';
 import { PathFragment } from '@angular-devkit/core';
 import { ScriptTarget, createSourceFile } from 'typescript';
@@ -102,16 +103,36 @@ function getTranslationFilesFromAssets(
   );
 }
 
+/** `--langs en,fr` is one comma separated string, as in `ng add`. */
+function splitLangs(langs: string | string[] | undefined): string[] {
+  return coerceArray(langs ?? [])
+    .flatMap((lang) => lang.split(','))
+    .map((lang) => lang.trim())
+    .filter(Boolean);
+}
+
 function getTranslationFiles(
   options: SchemaOptions,
   host: Tree,
   translationsPath: string,
 ): string[] {
-  return coerceArray(
-    options.langs ||
-      getGlobalConfig().langs ||
-      getTranslationFilesFromAssets(host, translationsPath),
-  );
+  const fromOption = splitLangs(options.langs);
+
+  if (
+    !fromOption.length &&
+    coerceArray(options.langs ?? []).filter(Boolean).length
+  ) {
+    throw new SchematicsException(
+      `No language in --langs=${JSON.stringify(options.langs)}, give them as in --langs=en,fr`,
+    );
+  }
+
+  return fromOption.length
+    ? fromOption
+    : coerceArray(
+        getGlobalConfig().langs ||
+          getTranslationFilesFromAssets(host, translationsPath),
+      );
 }
 
 function addInlineLoader(
@@ -132,6 +153,13 @@ function addInlineLoader(
   tree.create(path, loader);
 }
 
+/** The folder of the root translation files: `rootTranslationsPath` of the config, `<source root>/assets/i18n` when it isn't set. */
+function getTranslationsRoot(sourceRoot: string) {
+  return (
+    getGlobalConfig().rootTranslationsPath ?? join(sourceRoot, 'assets', 'i18n')
+  );
+}
+
 function createTranslationFiles(
   options: SchemaOptions,
   rootPath: string,
@@ -143,7 +171,7 @@ function createTranslationFiles(
   }
   const defaultPath = options.inlineLoader
     ? join(dirname(modulePath), 'i18n')
-    : join(rootPath, 'assets', 'i18n', dasherize(options.name));
+    : join(getTranslationsRoot(rootPath), dasherize(options.name));
   const translationsPath = options.translationPath
     ? join(rootPath, options.translationPath)
     : defaultPath;
@@ -170,7 +198,7 @@ export default function (options: SchemaOptions): Rule {
   return (host: Tree, context: SchematicContext) => {
     const project = getProject(host, options.project);
     const rootPath = project?.sourceRoot ?? 'src';
-    const assetsPath = join(rootPath, 'assets', 'i18n');
+    const assetsPath = getTranslationsRoot(rootPath);
     options.langs = getTranslationFiles(options, host, assetsPath);
     if (options.module) {
       const projectPath = getProjectPath(host, project, options);

@@ -181,6 +181,7 @@ export function addGlobalTranslateFn(): Rule {
     }
 
     const rules: Rule[] = [];
+    const wiredSources: string[] = [];
     const librariesWithUsage: string[] = [];
     const unresolved: string[] = [];
 
@@ -212,6 +213,7 @@ export function addGlobalTranslateFn(): Rule {
         continue;
       }
 
+      wiredSources.push(...sources);
       rules.push(
         standalone.addRootProvider(
           project.name,
@@ -241,8 +243,71 @@ export function addGlobalTranslateFn(): Rule {
       );
     }
 
-    return chain(rules);
+    // `addRootProvider` appends on the line of the previous provider.
+    const before = new Map(
+      wiredSources.map((path) => [path, tree.read(path)?.toString()]),
+    );
+
+    return chain([
+      ...rules,
+      (host: Tree) => {
+        for (const [path, original] of before) {
+          const updated = host.read(path)?.toString();
+          if (updated && updated !== original) {
+            host.overwrite(path, moveProviderToOwnLine(updated));
+          }
+        }
+      },
+    ]);
   };
+}
+
+/**
+ * Turns `}), provideGlobalTranslateFn()` - or `provideRouter(routes), ...` - into
+ * a line of its own, indented like the previous provider and its siblings. Only
+ * the calls in the code are touched: the same text in a string or a template
+ * literal of the file is a runtime value.
+ */
+function moveProviderToOwnLine(source: string): string {
+  const ts = loadTypeScript();
+  if (!ts) return source;
+
+  const eol = source.includes('\r\n') ? '\r\n' : '\n';
+  const file = ts.createSourceFile(
+    'transloco-providers.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const calls: Array<{ start: number; end: number }> = [];
+  const visit = (node: import('typescript').Node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === PROVIDER_FN
+    ) {
+      calls.push({ start: node.getStart(file), end: node.getEnd() });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+
+  const pattern = new RegExp(
+    `^([ \\t]*)([)}\\]]+,|[\\w$.]+\\([^\\[\\]{}]*\\),)[ \\t]+(${PROVIDER_FN}\\(\\))$`,
+  );
+  let result = source;
+
+  // From the last to the first, so that the offsets of the others hold
+  for (const { start, end } of calls.sort((a, b) => b.start - a.start)) {
+    const lineStart = result.lastIndexOf('\n', start - 1) + 1;
+
+    result =
+      result.slice(0, lineStart) +
+      result.slice(lineStart, end).replace(pattern, `$1$2${eol}$1$3`) +
+      result.slice(end);
+  }
+
+  return result;
 }
 
 /** How many offending files to name before collapsing the rest into a count. */

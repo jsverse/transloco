@@ -29,7 +29,7 @@ import {
   translationsPathProblem,
   writeProblem,
 } from '../init/validation';
-import { contains, lstat } from '../utils/real-path';
+import { contains, locate, lstat } from '../utils/real-path';
 
 const name = 'Init';
 const cancelledExitCode = 130;
@@ -249,7 +249,10 @@ function assertTranslationsPath(translationsPath: string) {
 /** The config is committed, which an absolute path in it would tie to one machine. */
 const relativeToCwd = (folder: string) =>
   path.isAbsolute(folder)
-    ? path.relative('', folder).split(path.sep).join('/') || '.'
+    ? path
+        .relative(fs.realpathSync(process.cwd()), locate(folder).real)
+        .split(path.sep)
+        .join('/') || '.'
     : folder;
 
 /**
