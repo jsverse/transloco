@@ -1271,3 +1271,67 @@ describe('stillRunsBin', () => {
     },
   );
 });
+
+describe('translateScript, shapes that change the meaning', () => {
+  const run = (script: string, options = {}) =>
+    translateScript(script, options);
+  const pathExists = (path: string) => path === 'conf.js';
+
+  it(`GIVEN a yarn call and a script named transloco
+      WHEN the script is translated
+      THEN it is left, yarn would run the script`, () => {
+    expect(
+      run('yarn transloco-validator a.json', {
+        scriptNames: new Set(['transloco']),
+      }).kind,
+    ).toBe('left');
+    expect(run('yarn transloco-validator a.json')).toMatchObject({
+      kind: 'rewritten',
+      script: 'yarn transloco validate a.json',
+    });
+  });
+
+  it(`GIVEN a bin path after a cd
+      WHEN the script is translated
+      THEN it is left`, () => {
+    expect(
+      run('cd app && ./node_modules/.bin/transloco-validator a.json').kind,
+    ).toBe('left');
+  });
+
+  it(`GIVEN command cd before a relative config
+      WHEN the script is translated
+      THEN it is left`, () => {
+    expect(
+      run('command cd app && transloco-keys-manager extract -c conf.js', {
+        pathExists,
+      }).kind,
+    ).toBe('left');
+  });
+
+  it(`GIVEN a dropped option in front of a redirect
+      WHEN the script is translated
+      THEN the blank in front of the redirect stays`, () => {
+    expect(run('transloco-keys-manager extract -d 2 -a>out')).toMatchObject({
+      script: 'transloco extract -d 2 >out',
+    });
+  });
+
+  it(`GIVEN a glob that can match a file starting with a dash
+      WHEN the script is translated
+      THEN it is left`, () => {
+    expect(run('transloco-validator *.json').kind).toBe('left');
+    expect(run('transloco-validator ./*.json').kind).toBe('rewritten');
+  });
+
+  it(`GIVEN quotes nested deeper than the stack
+      WHEN the script is translated
+      THEN it is left instead of throwing`, () => {
+    const depth = 20000;
+
+    expect(
+      run(`transloco-validator ${'"$('.repeat(depth)}x${')"'.repeat(depth)}`)
+        .kind,
+    ).toBe('left');
+  });
+});

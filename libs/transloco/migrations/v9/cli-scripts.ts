@@ -123,16 +123,21 @@ export function findScripts(source: string): ScriptEntry[] | null {
     if (source[index] !== '{') return null;
 
     readContainer((key, valueStart) => {
-      if (key !== 'scripts' || source[valueStart] !== '{') return;
+      if (key !== 'scripts') return;
 
-      // The last of two `scripts` is the one a JSON parser keeps
+      // The last of two `scripts` is the one a JSON parser keeps, even when it is no object
       scripts = [];
+
+      if (source[valueStart] !== '{') return;
+
       index = valueStart;
       readContainer((name, memberStart) => {
         if (source[memberStart] !== '"') return;
 
         const entry = readString();
 
+        // and so is the last of two scripts of one name
+        scripts = scripts.filter((script) => script.name !== name);
         scripts.push({ name, ...entry });
         // The container reads the member once more, as a value
         index = memberStart;
@@ -145,7 +150,13 @@ export function findScripts(source: string): ScriptEntry[] | null {
 
     return index === source.length ? scripts : null;
   } catch (error) {
-    if (error instanceof NotJson || error instanceof SyntaxError) return null;
+    // A manifest nested deeper than the stack is left as it is
+    if (
+      error instanceof NotJson ||
+      error instanceof SyntaxError ||
+      error instanceof RangeError
+    )
+      return null;
 
     throw error;
   }
@@ -167,7 +178,7 @@ const COMMAND_FILES = [
   /(^|\/)\.lintstagedrc[^/]*$/,
   /(^|\/)lint-staged\.config\.[^/]+$/,
   /(^|\/)Dockerfile[^/]*$/,
-  /(^|\/)docker-compose[^/]*\.ya?ml$/,
+  /(^|\/)(docker-)?compose[^/]*\.ya?ml$/,
   /(^|\/)Taskfile\.ya?ml$/,
   /(^|\/)[Jj]ustfile$/,
 ];
@@ -313,11 +324,14 @@ export function migrateCliScripts(): Rule {
       const edits: Array<{ start: number; end: number; text: string }> = [];
       const pathExists = pathChecker(tree, path);
       const holdsNoConfig = folderWithoutConfig(tree, path);
+      const found = findScripts(source) ?? [];
+      const scriptNames = new Set(found.map(({ name }) => name));
 
-      for (const script of findScripts(source) ?? []) {
+      for (const script of found) {
         const result = translateScript(script.value, {
           pathExists,
           holdsNoConfig,
+          scriptNames,
         });
 
         if (result.kind === 'left') {

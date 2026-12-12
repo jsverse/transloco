@@ -50,7 +50,7 @@ The core `transloco` library is the foundation. The runtime plugin libraries dep
 - **transloco-persist-translations** - Cache translations locally
 - **transloco-preload-langs** - Preload languages on app init
 - **transloco-scoped-libs** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-scoped-libs` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco scoped-libs`
-- **transloco-optimize** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-optimize` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco optimize` (it still exits 0 on failure)
+- **transloco-optimize** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-optimize` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco optimize` (it still exits 0 when processing the files fails, but a bad argument such as `--unknown` exits nonzero)
 - **transloco-cli** - Unified `transloco` CLI with the commands `extract`, `find`, `validate`, `optimize`, `scoped-libs`, `join`, `split`, `migrate ngx-translate`, `migrate angular-i18n` and `init`; also exports `getGlobalConfig`
 - **transloco-keys-manager** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-keys-manager` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco extract` / `transloco find`; it exports nothing but its bin, `marker` is exported by `@jsverse/transloco`
 - **transloco-schematics** - `ng add`/`ng generate` schematics; its `join`, `split`, `ngx-migrate` and `ng-migrate` schematics are superseded by the CLI commands and will be deprecated in Transloco v10
@@ -77,7 +77,7 @@ All libraries and the playground use **Vitest** for unit tests, via the `@nx/vit
 
 Test utility: `@ngneat/spectator` (imported from `@ngneat/spectator/vitest`) for Angular component testing. Schematic tests (`SchematicTestRunner`) load `.ts` factories through a `@swc-node/register` require hook in `tools/vitest/setup-schematics.ts`.
 
-The CLI also has a black-box golden suite (`pnpm nx run transloco-cli:test-golden`, or `pnpm ci:golden`): every case under `libs/transloco-cli/tests/golden/cases` runs the built `transloco` bin in a throwaway directory and compares the files it wrote, its exit code and, where it is part of the contract, its output. Cases are regenerated with `GOLDEN_UPDATE=1` (see `libs/transloco-cli/tests/golden/README.md`), and existing golden cases are not edited unless the behaviour they pin down is meant to change.
+The CLI also has a black-box golden suite (`pnpm nx run transloco-cli:test-golden`, or `pnpm ci:golden`): every case under `libs/transloco-cli/tests/golden/cases` runs the built `transloco` bin in a throwaway directory and compares the files it wrote, its exit code and, where it is part of the contract, its output. Cases are regenerated with `GOLDEN_UPDATE=1` (see `libs/transloco-cli/tests/golden/README.md`), and existing golden cases are not edited unless the behaviour they pin down is meant to change. The default run skips the cases that need a newer `@angular/compiler` than the repository's, such as the two `@boundary` cases that need 22.2, and the golden README says how to run them.
 
 ### TypeScript Path Aliases
 
