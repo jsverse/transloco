@@ -175,15 +175,22 @@ async function copyLib(
       const copyFile = (file: string) => {
         if (!file.endsWith('.json')) return;
 
-        for (const output of outputs) {
-          // TODO should we skip the git ignore update here?
-          copyScopes({
-            outputDir: output,
-            strategy,
-            files: [file],
-            skipGitIgnoreUpdate,
-            scope,
-          });
+        // A throw in a watcher callback is unhandled and would stop every watcher
+        try {
+          for (const output of outputs) {
+            // TODO should we skip the git ignore update here?
+            copyScopes({
+              outputDir: output,
+              strategy,
+              files: [file],
+              skipGitIgnoreUpdate,
+              scope,
+            });
+          }
+        } catch (error) {
+          onProblem(
+            `${lib.src}: ${error instanceof Error ? error.message : String(error)}`,
+          );
         }
       };
 

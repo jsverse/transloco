@@ -79,4 +79,29 @@ describe('Scoped libs watcher errors', () => {
     );
     await stop();
   });
+
+  it(`GIVEN the watch mode is on
+      WHEN a file is added whose destination scope folder can't be created
+      THEN the failure is reported through onProblem and nothing is thrown`, async () => {
+    const onProblem = vi.fn();
+    const stop = await run({
+      watch: true,
+      skipGitIgnoreUpdate: true,
+      rootTranslationsPath: './app/i18n/',
+      scopedLibs: ['libs/core'],
+      onProblem,
+    });
+    const file = join(dir, 'libs/core/src/i18n/en.json');
+    writeFileSync(file, '{}');
+    // A regular file where the scope folder of the destination has to be
+    rmSync(join(dir, 'app/i18n/core'), { recursive: true, force: true });
+    writeFileSync(join(dir, 'app/i18n/core'), '');
+
+    expect(() => (watchers[0] as EventEmitter).emit('add', file)).not.toThrow();
+
+    expect(onProblem).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/^libs\/core: /),
+    );
+    await stop();
+  });
 });

@@ -448,6 +448,11 @@ describe('resolveConfig', () => {
           `is outside project 'b' (${projectB}). Writing to ${projectB}/src/assets/i18n instead.`,
         ),
       );
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(
+          'pass --output, set keysManager.output, or put a Transloco config',
+        ),
+      );
     });
 
     it(`GIVEN a root config whose rootTranslationsPath is in project a
@@ -536,6 +541,15 @@ describe('resolveConfig', () => {
         expect.stringContaining(
           `Transloco find: The translations folder of the config, ${projectA}/public/i18n, is outside project 'b' (${projectB}). Reading ${projectB}/src/assets/i18n instead.`,
         ),
+      );
+      // keysManager.translationsPath does not bypass the redirect, so it is not offered
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'pass --translations-path or put a Transloco config',
+        ),
+      );
+      expect(warn).not.toHaveBeenCalledWith(
+        expect.stringContaining('keysManager.translationsPath'),
       );
     });
 
