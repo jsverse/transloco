@@ -18,6 +18,7 @@ Packages:
 - transloco-cli (the unified `transloco` CLI, commit scope `cli`)
 - transloco-keys-manager (a shim over transloco-cli, to be deprecated in Transloco v10)
 - transloco-locale
+- transloco-intlmessageformat
 - transloco-messageformat
 - transloco-optimize (a shim over transloco-cli, to be deprecated in Transloco v10)
 - transloco-persist-lang
