@@ -220,24 +220,24 @@ import { marker } from '@jsverse/transloco';
 const key = marker('dashboard.title');
 ```
 
-Marks a key for `extract` and `find` when it is not read by a translate call, and returns the key as it is. The optional second argument is not used, and the third is the scope of the key. `@jsverse/transloco-keys-manager/marker` was removed, and `ng update @jsverse/transloco` rewrites its imports to `@jsverse/transloco`.
+Marks a key for `extract` and `find` when it is not read by a translate call, and returns the key as it is. The optional second argument is not used, and the third is the scope of the key. `@jsverse/transloco-keys-manager/marker` was removed, and `ng update @jsverse/transloco` rewrites its imports to `@jsverse/transloco`. A re-export or a namespace import of it is left as it is and reported, so change those by hand.
 
 ### Replacing the old tools
 
 `transloco` supersedes the tools below. `@jsverse/transloco-keys-manager`, `@jsverse/transloco-validator`, `@jsverse/transloco-optimize`, `@jsverse/transloco-scoped-libs` and `@jsverse/transloco-utils` keep working, and will be deprecated on npm in Transloco v10. Their bins print a notice saying so on stderr when they start, which `NODE_OPTIONS=--no-deprecation` silences. The `join`, `split`, `ngx-migrate` and `ng-migrate` schematics keep working too, will be deprecated in Transloco v10, and log a notice saying so through the Angular CLI logger. `@jsverse/transloco-keys-manager/marker` was removed in v9. `ng update @jsverse/transloco` moves the npm scripts that run the old bins to the `transloco` bin. A script it cannot translate safely, such as `transloco-keys-manager extract --help`, is left unchanged and reported for manual review, so check the migration report before removing the old packages.
 
-| Old                                                                                                   | Use instead                                                            |
-| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `transloco-keys-manager extract`                                                                      | `transloco extract`                                                    |
-| `transloco-keys-manager find`                                                                         | `transloco find`                                                       |
-| `transloco-validator`                                                                                 | `transloco validate`                                                   |
-| `transloco-optimize`                                                                                  | `transloco optimize`                                                   |
-| `transloco-scoped-libs`                                                                               | `transloco scoped-libs`                                                |
-| `join` and `split` schematics of `@jsverse/transloco-schematics`                                      | `transloco join` and `transloco split`                                 |
-| `ngx-migrate` and `ng-migrate` schematics of `@jsverse/transloco-schematics`                          | `transloco migrate ngx-translate` and `transloco migrate angular-i18n` |
-| `marker` of `@jsverse/transloco-keys-manager/marker` (removed in v9, `ng update` rewrites the import) | `marker` of `@jsverse/transloco`                                       |
-| `getGlobalConfig` of `@jsverse/transloco-utils`                                                       | `getGlobalConfig` of `@jsverse/transloco-cli`                          |
-| `TranslocoGlobalConfig` of `@jsverse/transloco-utils`                                                 | `TranslocoGlobalConfig` of `@jsverse/transloco`                        |
+| Old                                                                                                                                                                  | Use instead                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `transloco-keys-manager extract`                                                                                                                                     | `transloco extract`                                                    |
+| `transloco-keys-manager find`                                                                                                                                        | `transloco find`                                                       |
+| `transloco-validator`                                                                                                                                                | `transloco validate`                                                   |
+| `transloco-optimize`                                                                                                                                                 | `transloco optimize`                                                   |
+| `transloco-scoped-libs`                                                                                                                                              | `transloco scoped-libs`                                                |
+| `join` and `split` schematics of `@jsverse/transloco-schematics`                                                                                                     | `transloco join` and `transloco split`                                 |
+| `ngx-migrate` and `ng-migrate` schematics of `@jsverse/transloco-schematics`                                                                                         | `transloco migrate ngx-translate` and `transloco migrate angular-i18n` |
+| `marker` of `@jsverse/transloco-keys-manager/marker` (removed in v9, `ng update` rewrites the import, and reports a re-export or namespace import to change by hand) | `marker` of `@jsverse/transloco`                                       |
+| `getGlobalConfig` of `@jsverse/transloco-utils`                                                                                                                      | `getGlobalConfig` of `@jsverse/transloco-cli`                          |
+| `TranslocoGlobalConfig` of `@jsverse/transloco-utils`                                                                                                                | `TranslocoGlobalConfig` of `@jsverse/transloco`                        |
 
 ### Running from another directory
 
