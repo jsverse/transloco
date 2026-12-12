@@ -124,6 +124,79 @@ describe('migrateTemplate', () => {
       },
     );
 
+    it.each([
+      ['-', 'symbols_2d'],
+      ['&', 'symbols_26'],
+      [`' -`, 'symbols_27_20_2d'],
+    ])(
+      `GIVEN a mark whose text %s is all of characters the key leaves out
+       WHEN it is migrated
+       THEN the key is made of the code points of the text, and the text is kept`,
+      (text, key) => {
+        expect(migrateTemplate(`<p i18n>${text}</p>`)).toEqual({
+          template: `<p>{{ '${key}' | transloco }}</p>`,
+          translation: { [key]: text },
+          warnings: [],
+        });
+      },
+    );
+
+    it(`GIVEN marks with different texts of characters the key leaves out
+        WHEN they are migrated
+        THEN their keys differ and both texts are kept`, () => {
+      const { translation } = migrateTemplate(
+        '<p i18n>-</p><p i18n>&</p><p i18n>-</p>',
+      );
+
+      expect(translation).toEqual({ symbols_2d: '-', symbols_26: '&' });
+    });
+
+    it(`GIVEN a mark whose text is constructor
+        WHEN it is migrated
+        THEN the text is kept under that key`, () => {
+      const { template, translation } = migrateTemplate(
+        '<p i18n>constructor</p>',
+      );
+
+      expect(template).toBe(`<p>{{ 'constructor' | transloco }}</p>`);
+      expect(JSON.stringify(translation)).toBe('{"constructor":"constructor"}');
+    });
+
+    it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+      `GIVEN the id %s
+       WHEN it is migrated
+       THEN the text is kept under that key, an own one`,
+      (id) => {
+        const { translation } = migrateTemplate(`<p i18n="d@@${id}">Text</p>`);
+
+        expect(JSON.parse(JSON.stringify(translation))).toEqual({
+          [id]: 'Text',
+          [`${id}.comment`]: 'd',
+        });
+        expect(Object.keys(translation)).toEqual([id, `${id}.comment`]);
+      },
+    );
+
+    it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+      `GIVEN the meaning %s on two marks
+       WHEN they are migrated
+       THEN both texts are kept below it`,
+      (meaning) => {
+        const { template, translation } = migrateTemplate(
+          `<p i18n="${meaning}|@@a">A</p><p i18n="${meaning}|@@b">B</p>`,
+        );
+
+        expect(template).toBe(
+          `<p>{{ '${meaning}.a' | transloco }}</p><p>{{ '${meaning}.b' | transloco }}</p>`,
+        );
+        expect(Object.keys(translation)).toEqual([meaning]);
+        expect(JSON.parse(JSON.stringify(translation))[meaning]).toEqual({
+          a: 'A',
+          b: 'B',
+        });
+      },
+    );
+
     it(`GIVEN the same id twice in a template, with different texts
         WHEN it is migrated
         THEN the first text is kept, and both marks are reported with their lines`, () => {

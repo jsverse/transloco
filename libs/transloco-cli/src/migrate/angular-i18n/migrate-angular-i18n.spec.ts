@@ -303,6 +303,36 @@ describe('migrateAngularI18n', () => {
       });
     });
 
+    it(`GIVEN marks and translation files with keys named like members of Object
+        WHEN the migration runs
+        THEN every text is written under its own key and nothing is added to Object`, () => {
+      write(
+        'app/a.html',
+        '<p i18n>constructor</p><p i18n="@@__proto__">Proto</p><p i18n="toString|@@a">A</p><p i18n>-</p>',
+      );
+      write('i18n/en.json', '{"__proto__": "mine", "toString": {"b": "B"}}');
+
+      migrateAngularI18n({
+        input: path.join(dir, 'app'),
+        output: path.join(dir, 'i18n'),
+        langs: ['en', 'es'],
+      });
+
+      expect(JSON.parse(read('i18n/en.json'))).toEqual({
+        ['__proto__']: 'mine',
+        toString: { b: 'B', a: 'A' },
+        constructor: 'constructor',
+        symbols_2d: '-',
+      });
+      expect(Object.keys(JSON.parse(read('i18n/es.json')))).toEqual([
+        '__proto__',
+        'constructor',
+        'symbols_2d',
+        'toString',
+      ]);
+      expect(({} as Record<string, unknown>)['a']).toBeUndefined();
+    });
+
     it.each([
       ['not JSON', '{ broken'],
       ['not an object', '["a"]'],

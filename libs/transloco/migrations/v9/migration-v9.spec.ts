@@ -2938,6 +2938,46 @@ describe('migration-v9', () => {
     expect(reported).toContain('/.config/translocorc.ts');
     expect(reported).toContain('type stripping');
   });
+
+  it(`GIVEN a script calling getGlobalConfig and declaring an enum
+      WHEN the migration runs
+      THEN the import is moved and the file isn't reported as an unloadable config`, async () => {
+    const script = [
+      `import { getGlobalConfig } from '@jsverse/transloco-utils';`,
+      `enum Mode { Dry = 'dry' }`,
+      `console.log(Mode.Dry, getGlobalConfig());`,
+    ].join('\n');
+    const warnings: string[] = [];
+    schematicRunner.logger.subscribe((entry) => {
+      if (entry.level === 'warn') warnings.push(entry.message);
+    });
+
+    const tree = await run((host) => host.create('/tools/report.ts', script));
+
+    expect(tree.readContent('/tools/report.ts')).toContain(
+      `from '@jsverse/transloco-cli'`,
+    );
+    expect(warnings.join('\n')).not.toContain('type stripping');
+  });
+
+  it(`GIVEN a config with a custom name declaring itself a TranslocoGlobalConfig and an enum
+      WHEN the migration runs
+      THEN it is reported as unloadable`, async () => {
+    const config = [
+      `import { TranslocoGlobalConfig } from '@jsverse/transloco-utils';`,
+      `enum Lang { En = 'en' }`,
+      `export default { langs: [Lang.En] } as TranslocoGlobalConfig;`,
+    ].join('\n');
+    const warnings: string[] = [];
+    schematicRunner.logger.subscribe((entry) => {
+      if (entry.level === 'warn') warnings.push(entry.message);
+    });
+
+    await run((host) => host.create('/config/i18n.ts', config));
+
+    expect(warnings.join('\n')).toContain('/config/i18n.ts');
+    expect(warnings.join('\n')).toContain('type stripping');
+  });
 });
 
 describe('findScripts', () => {

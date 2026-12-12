@@ -265,6 +265,21 @@ export function pathOf({ meaning, key }: Pick<Message, 'meaning' | 'key'>) {
   return meaning ? `${meaning}.${key}` : key;
 }
 
+/** Whether the object has the key itself, not from its prototype: `constructor` is no key until it is set. */
+export function hasKey(translation: Translation, key: string) {
+  return Object.hasOwn(translation, key);
+}
+
+/** Sets the key of the translation as an own property, `__proto__` too. */
+export function setKey(translation: Translation, key: string, value: unknown) {
+  Object.defineProperty(translation, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 /**
  * Adds the message to the translation, below its meaning, unless its key is
  * there already: the first text of a key is the one kept.
@@ -273,22 +288,41 @@ export function addMessage(
   translation: Translation,
   { meaning, key, text, comment }: Message,
 ) {
-  const target = meaning ? (translation[meaning] ??= {}) : translation;
+  if (meaning && !hasKey(translation, meaning)) {
+    setKey(translation, meaning, {});
+  }
 
-  if (typeof target !== 'object' || target === null || key in target) return;
+  const target = meaning ? translation[meaning] : translation;
 
-  (target as Translation)[key] = text;
+  if (
+    typeof target !== 'object' ||
+    target === null ||
+    hasKey(target as Translation, key)
+  ) {
+    return;
+  }
+
+  setKey(target as Translation, key, text);
   if (comment) {
-    (target as Translation)[`${key}.comment`] = comment;
+    setKey(target as Translation, `${key}.comment`, comment);
   }
 }
 
-/** The key made of a text: dasherized, without what can't stand in a template string. */
+/**
+ * The key made of a text: dasherized, without what can't stand in a template
+ * string. A text of nothing else gets the code points of its characters, which
+ * no text makes a key of, as they are joined with underscores.
+ */
 function keyOf(text: string) {
-  return dasherize(text)
+  const key = dasherize(text)
     .replace(/['"`\\<>&{}]/g, '')
     .replace(/-{2,}/g, '-')
     .replace(/^-|-$/g, '');
+
+  return (
+    key ||
+    `symbols_${[...text].map((char) => char.codePointAt(0)!.toString(16)).join('_')}`
+  );
 }
 
 /** The key as a string of the template. */

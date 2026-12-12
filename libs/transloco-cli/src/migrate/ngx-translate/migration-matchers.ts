@@ -13,6 +13,14 @@ export const PIPE_REGEX = `{{${PIPE_CONTENT_REGEX}}}`;
 /** The value of a property binding, or of a structural directive such as `*ngIf`. */
 export const PIPE_IN_BINDING_REGEX = `(?:\\]|\\*[\\w-]+)=('|")${PIPE_CONTENT_REGEX}\\1`;
 
+/** A `translate` pipe, not the `||` operator. */
+const TRANSLATE_PIPE = /(?<!\|)\|\s*translate\b/g;
+
+const replacePipeName = (match: string) =>
+  match.replace(/(\|\s*)translate\b/g, '$1transloco');
+
+const LEFT_PIPE_MESSAGE = `A translate pipe is left, migrate it by hand`;
+
 export interface MatcherDef {
   /** What the names of the files it applies to end with, below the input folder. */
   files: string;
@@ -56,14 +64,34 @@ export function generateMatchers() {
   };
 
   // Only the name of the pipe, never a `translate` in a key or a string.
-  const [pipe, pipeInBinding] = [
-    new RegExp(PIPE_REGEX, 'gm'),
-    new RegExp(PIPE_IN_BINDING_REGEX, 'gm'),
-  ].map((regex) => ({
+  const pipe = {
     files: '.html',
-    from: regex,
-    to: (match: string) => match.replace(/(\|\s*)translate\b/g, '$1transloco'),
-  }));
+    from: new RegExp(PIPE_REGEX, 'gm'),
+    to: replacePipeName,
+  };
+
+  // The pipes of the bindings, and of the headers of the control flow blocks
+  // (`@if`, `@for`, `@switch`, `@case`, `@defer`) and of `@let`. The bodies of
+  // the blocks are templates like the others. Whatever pipe is left is
+  // printed, as the module is renamed and the template no longer compiles
+  // with it.
+  const pipeInBinding = {
+    files: '.html',
+    from: /[^]+/g,
+    to: (content: string) =>
+      migrateControlFlow(
+        applyMatcher(content, {
+          files: '.html',
+          from: new RegExp(PIPE_IN_BINDING_REGEX, 'gm'),
+          to: replacePipeName,
+        }),
+      ),
+    warn: (content: string) =>
+      [...content.matchAll(TRANSLATE_PIPE)].map(({ index }) => ({
+        index,
+        message: LEFT_PIPE_MESSAGE,
+      })),
+  };
 
   // The template of a component, written in its source, is a template like
   // the others. One the migration can't read keeps the ngx-translate symbols
@@ -87,12 +115,19 @@ export function generateMatchers() {
           content,
         ),
     warn: (content: string) =>
-      inlineTemplatesOf(content)
-        .filter((template) => template.body === undefined)
-        .map(({ start }) => ({
-          index: start,
-          message: `The inline template can't be migrated, its TranslateModule, TranslatePipe and TranslateDirective are left: migrate it by hand`,
-        })),
+      inlineTemplatesOf(content).flatMap(({ start, body }) =>
+        body === undefined
+          ? [
+              {
+                index: start,
+                message: `The inline template can't be migrated, its TranslateModule, TranslatePipe and TranslateDirective are left: migrate it by hand`,
+              },
+            ]
+          : [...body.matchAll(TRANSLATE_PIPE)].map(({ index }) => ({
+              index: start + index,
+              message: LEFT_PIPE_MESSAGE,
+            })),
+      ),
   };
 
   const modules = {
@@ -189,6 +224,73 @@ export function generateMatchers() {
   ];
 
   return { htmlReplacements, tsReplacements };
+}
+
+const CONTROL_FLOW_HEADER =
+  /(?<![\w$])@(?:else\s+if|if|for|switch|case|defer|let)(?![\w$])/g;
+
+/** A string of a template expression, or a `translate` pipe outside of one. */
+const STRING_OR_PIPE =
+  /('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|(?<!\|)(\|\s*)translate\b/g;
+
+/**
+ * Renames the `translate` pipes in the headers of the control flow blocks and
+ * in the expression of `@let`, the ones in a string of the expression aside.
+ */
+function migrateControlFlow(content: string) {
+  let migrated = '';
+  let last = 0;
+
+  for (const { index, 0: keyword } of content.matchAll(CONTROL_FLOW_HEADER)) {
+    if (index < last) continue;
+
+    const from = index + keyword.length;
+    const end =
+      keyword === '@let'
+        ? statementEnd(content, from)
+        : headerEnd(content, from);
+
+    if (end === -1) continue;
+
+    migrated +=
+      content.slice(last, from) +
+      content
+        .slice(from, end)
+        .replace(STRING_OR_PIPE, (match, string?: string, pipe?: string) =>
+          string ? match : `${pipe}transloco`,
+        );
+    last = end;
+  }
+
+  return migrated + content.slice(last);
+}
+
+/** The end of the parentheses after the keyword of a block, or -1 when it has none. */
+function headerEnd(content: string, from: number) {
+  const open = from + (/^\s*/.exec(content.slice(from))?.[0].length ?? 0);
+
+  if (content[open] !== '(') return -1;
+
+  const close = closingParen(content, open);
+
+  return close === -1 ? -1 : close + 1;
+}
+
+/** The end of an `@let` statement, at its `;`, or -1 when it has none. */
+function statementEnd(content: string, from: number) {
+  for (let i = from; i < content.length; i++) {
+    const char = content[i];
+
+    if (char === "'" || char === '"' || char === '`') {
+      for (i++; i < content.length && content[i] !== char; i++) {
+        if (content[i] === '\\') i++;
+      }
+    } else if (char === ';') {
+      return i;
+    }
+  }
+
+  return -1;
 }
 
 /** The ngx-translate symbols that have a Transloco counterpart. */
@@ -491,7 +593,13 @@ function importTake(content: string) {
     );
   }
 
-  const imports = [...content.matchAll(/^import\s[^;]*;[^\S\r\n]*(\r?\n)?/gm)];
+  // Up to the end of the line, so a comment or a semicolon after the import
+  // stays with it. Written with or without semicolons.
+  const imports = [
+    ...content.matchAll(
+      /^import\s(?:[^'"]*?\sfrom\s*)?('|")[^'"\r\n]+\1[^\r\n]*(\r?\n)?/gm,
+    ),
+  ];
   const last = imports.at(-1);
   const eol = content.includes('\r\n') ? '\r\n' : '\n';
   const at = last ? last.index + last[0].length : 0;

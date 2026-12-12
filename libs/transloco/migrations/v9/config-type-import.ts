@@ -290,7 +290,10 @@ export function findStrippingError(source: string): string | null {
 /**
  * Walks the tree moving the config type and reader imports off
  * `@jsverse/transloco-utils`, reports what it could not move, and then reports
- * any Transloco config that can't load under Node's type stripping.
+ * any Transloco config that can't load under Node's type stripping: a file
+ * with a default config name, or one that declares itself a
+ * `TranslocoGlobalConfig`. A script that only calls `getGlobalConfig` isn't
+ * loaded as a config, so it isn't checked.
  *
  * Every file importing from the package is scanned, not just the default
  * config names: `--config` accepts any path, and `getGlobalConfig` is called
@@ -326,7 +329,11 @@ export function migrateConfigTypeImport(): Rule {
 
       if (referencesConfigPackage(source, path)) leftovers.push(path);
 
-      if (!TS_FILE.test(path) || (!isConfig && !result)) continue;
+      // A config of any name is told by the type it declares itself with. The
+      // reader is called from scripts, which Node doesn't load as a config.
+      const declaresConfig = !!result && result.migrated > result.readers;
+
+      if (!TS_FILE.test(path) || !(isConfig || declaresConfig)) continue;
 
       const error = findStrippingError(source);
       if (error) unloadable.push(`    - ${path}: ${error}`);

@@ -13,8 +13,10 @@ import { findFiles } from '../find-files';
 
 import {
   addMessage,
+  hasKey,
   migrateTemplate,
   pathOf,
+  setKey,
   type Message,
   type TemplateWarning,
   type Translation,
@@ -166,10 +168,10 @@ function addMissing(existing: Translation, added: Translation): Translation {
   const result: Translation = { ...existing };
 
   for (const [key, value] of Object.entries(added)) {
-    if (!(key in result)) {
-      result[key] = value;
+    if (!hasKey(result, key)) {
+      setKey(result, key, value);
     } else if (isTranslation(result[key]) && isTranslation(value)) {
-      result[key] = addMissing(result[key], value);
+      setKey(result, key, addMissing(result[key], value));
     }
   }
 

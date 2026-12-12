@@ -121,6 +121,99 @@ describe('migrateNgxTranslate', () => {
 `);
     });
 
+    it(`GIVEN the pipe in control flow blocks, in their headers and in their bodies
+        WHEN the migration runs
+        THEN it is renamed like the one outside a block and no warning is printed`, () => {
+      write(
+        'app/flow.component.html',
+        `@let label = 'a.label' | translate;
+@if ('a.title' | translate; as title) {
+  <h1>{{ title }}</h1>
+  <p [title]="'a.hint' | translate">{{ 'a.body' | translate }}</p>
+} @else if (flag || other) {
+  <i>{{ label }}</i>
+}
+@for (item of items; track item) {
+  <li>{{ item | translate }}</li>
+}
+@switch (kind | translate) {
+  @case ('a' | translate) {
+    <b>{{ 'a.case' | translate }}</b>
+  }
+}
+@defer (when ready | translate) {
+  <u>{{ 'a.deferred' | translate }}</u>
+}
+`,
+      );
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      expect(read('app/flow.component.html'))
+        .toBe(`@let label = 'a.label' | transloco;
+@if ('a.title' | transloco; as title) {
+  <h1>{{ title }}</h1>
+  <p [title]="'a.hint' | transloco">{{ 'a.body' | transloco }}</p>
+} @else if (flag || other) {
+  <i>{{ label }}</i>
+}
+@for (item of items; track item) {
+  <li>{{ item | transloco }}</li>
+}
+@switch (kind | transloco) {
+  @case ('a' | transloco) {
+    <b>{{ 'a.case' | transloco }}</b>
+  }
+}
+@defer (when ready | transloco) {
+  <u>{{ 'a.deferred' | transloco }}</u>
+}
+`);
+      expect(
+        printed().filter((message) => message.includes('translate pipe')),
+      ).toEqual([]);
+    });
+
+    it(`GIVEN an @let whose template literal contains the text "| translate"
+        WHEN the migration runs
+        THEN the text of the literal is left as it is`, () => {
+      write(
+        'app/literal.component.html',
+        '@let label = `literal | translate`;\n<p>{{ label }}</p>\n',
+      );
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      expect(read('app/literal.component.html')).toBe(
+        '@let label = `literal | translate`;\n<p>{{ label }}</p>\n',
+      );
+    });
+
+    it(`GIVEN a template with a translate pipe in an interpolation spread over lines
+        WHEN the migration runs
+        THEN the pipe is left and a warning names the file and the line`, () => {
+      write(
+        'app/odd.component.html',
+        `<p>{{ 'fine' | translate }}</p>
+<span>{{
+  'k' | translate
+}}</span>
+`,
+      );
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      expect(read('app/odd.component.html')).toContain(`'k' | translate`);
+      expect(
+        printed().filter((message) => message.includes('translate pipe')),
+      ).toEqual([
+        `⚠️ ${path.join('app', 'odd.component.html')}:3: A translate pipe is left, migrate it by hand`,
+      ]);
+    });
+
     it(`GIVEN a template with Windows line endings
         WHEN the migration runs
         THEN the line endings are kept`, () => {
@@ -681,6 +774,49 @@ export class A {
       );
     });
 
+    it(`GIVEN a file without semicolons, whose imports add none and which has a semicolon in its code
+        WHEN take is added
+        THEN it is imported after the last import, not after the first semicolon`, () => {
+      write(
+        'app/a.ts',
+        `import { inject } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
+import { TranslateService } from '@ngx-translate/core'
+import {
+  Foo,
+  Bar,
+} from './foo' // the last one
+
+export class A {
+  private translate = inject(TranslateService)
+  a = this.translate.get('a')
+  b() {
+    for (let i = 0; i < 1; i++) {}
+  }
+}
+`,
+      );
+
+      migrateNgxTranslate({ input: path.join(dir, 'app') });
+
+      expect(read('app/a.ts')).toBe(`import { inject } from '@angular/core'
+import { TranslocoService } from '@jsverse/transloco'
+import {
+  Foo,
+  Bar,
+} from './foo' // the last one
+import { take } from 'rxjs/operators';
+
+export class A {
+  private translate = inject(TranslocoService)
+  a = this.translate.selectTranslate('a').pipe(take(1))
+  b() {
+    for (let i = 0; i < 1; i++) {}
+  }
+}
+`);
+    });
+
     it(`GIVEN an rxjs import with a type modifier
         WHEN take is added to it
         THEN the modifier is kept`, () => {
@@ -874,6 +1010,30 @@ export class A {
         );
       },
     );
+
+    it(`GIVEN an inline template with the pipe in a control flow block
+        WHEN the migration runs
+        THEN the pipe is renamed`, () => {
+      write(
+        'app/flow.ts',
+        `import { Component } from '@angular/core';
+import { TranslatePipe } from '@ngx-translate/core';
+
+@Component({
+  selector: 'app-flow',
+  imports: [TranslatePipe],
+  template: \`@if ('FLOW' | translate; as text) { <p>{{ text }}</p> }\`,
+})
+export class Flow {}
+`,
+      );
+
+      migrateNgxTranslate({ input: path.join(dir, 'app') });
+
+      expect(read('app/flow.ts')).toContain(
+        `@if ('FLOW' | transloco; as text)`,
+      );
+    });
 
     it(`GIVEN a component with a member named template, next to its inline template
         WHEN the migration runs
