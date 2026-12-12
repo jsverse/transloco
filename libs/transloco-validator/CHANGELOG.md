@@ -1,3 +1,13 @@
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- **cli:** point the legacy tool bins at the transloco CLI ([#1045](https://github.com/jsverse/transloco/pull/1045))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.5 (2026-12-12)
 
 ### 🚀 Features

@@ -1,3 +1,27 @@
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- **transloco:** migrate scripts to the transloco CLI ([#1052](https://github.com/jsverse/transloco/pull/1052))
+- **cli:** add interactive init command ([#1050](https://github.com/jsverse/transloco/pull/1050))
+- **cli:** add migrate commands ([#1049](https://github.com/jsverse/transloco/pull/1049))
+- **cli:** add join and split commands ([#1048](https://github.com/jsverse/transloco/pull/1048))
+- ⚠️  **transloco:** move config type to core, supersede utils ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### 🩹 Fixes
+
+- **transloco:** add the CLI dependency without reformatting ([#1057](https://github.com/jsverse/transloco/pull/1057))
+- ⚠️  **cli:** write extracted files to the config's folder ([#1056](https://github.com/jsverse/transloco/pull/1056))
+
+### ⚠️  Breaking Changes
+
+- **cli:** write extracted files to the config's folder  ([#1056](https://github.com/jsverse/transloco/pull/1056))
+- **transloco:** move config type to core, supersede utils  ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.5 (2026-12-12)
 
 ### 🩹 Fixes

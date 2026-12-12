@@ -1,3 +1,7 @@
+## 9.0.0-alpha.6 (2026-12-12)
+
+This was a version bump only for transloco-persist-lang to align it with other projects, there were no code changes.
+
 ## 9.0.0-alpha.5 (2026-12-12)
 
 ### 🩹 Fixes

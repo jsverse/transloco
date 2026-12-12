@@ -1,3 +1,17 @@
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  **transloco:** move config type to core, supersede utils ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ⚠️  Breaking Changes
+
+- **transloco:** move config type to core, supersede utils  ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.5 (2026-12-12)
 
 ### 🩹 Fixes
