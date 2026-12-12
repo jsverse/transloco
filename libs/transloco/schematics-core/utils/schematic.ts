@@ -65,7 +65,13 @@ function serialize(
     }
     const inner = `${indent}  `;
     const props = entries.map(([key, item]) => {
-      const name = identifier.test(key) ? key : quote(key);
+      // A bare `__proto__: x` sets the prototype; only the computed form is an own key.
+      const name =
+        key === '__proto__'
+          ? `[${quote(key)}]`
+          : identifier.test(key)
+            ? key
+            : quote(key);
 
       return `${inner}${name}: ${serialize(item, inner, name.length + 3)},\n`;
     });

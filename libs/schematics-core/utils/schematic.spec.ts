@@ -83,4 +83,18 @@ export default config;
       "rootTranslationsPath: 'a\\nb\\r\\tc\\u2028d\\u0001',",
     );
   });
+
+  it('should write an own __proto__ key as a computed property', () => {
+    // given
+    const scopePathMap = JSON.parse('{"__proto__": "src/app/proto"}');
+
+    // when
+    const file = generateConfigFile({
+      keysManager: { scopePathMap },
+    } as Parameters<typeof generateConfigFile>[0]);
+
+    // then
+    expect(file).toContain("['__proto__']: 'src/app/proto',");
+    expect(file).not.toMatch(/^\s*__proto__:/m);
+  });
 });
