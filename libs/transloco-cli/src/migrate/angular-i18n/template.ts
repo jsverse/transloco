@@ -294,7 +294,11 @@ export function addMessage(
 
   const target = meaning ? translation[meaning] : translation;
 
-  if (typeof target !== 'object' || target === null || hasKey(target, key)) {
+  if (
+    typeof target !== 'object' ||
+    target === null ||
+    hasKey(target as Translation, key)
+  ) {
     return;
   }
 
