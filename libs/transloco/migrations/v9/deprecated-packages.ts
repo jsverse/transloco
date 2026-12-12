@@ -30,15 +30,41 @@ const REPLACEMENTS: Record<string, string> = {
   '@jsverse/transloco-validator': `'transloco validate'`,
 };
 
+/** Whether a `package.json` script, such as `node -e "require('...')"`, names the utils package. */
+function scriptsReferenceUtils(tree: Tree): boolean {
+  return collectMatching(tree, isManifest).some((path) => {
+    try {
+      const { scripts } = JSON.parse(
+        (tree.read(path)?.toString() ?? '').replace(/^\uFEFF/, ''),
+      );
+
+      return (
+        !!scripts &&
+        typeof scripts === 'object' &&
+        Object.values(scripts).some(
+          (script) =>
+            typeof script === 'string' && script.includes(UTILS_PACKAGE),
+        )
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Whether anything in the workspace still names the utils package as a module. */
 function utilsStillReferenced(tree: Tree): boolean {
-  return collectFiles(tree, '', SCRIPT_EXTENSIONS).some((path) => {
-    const source = tree.read(path)?.toString();
+  return (
+    scriptsReferenceUtils(tree) ||
+    collectFiles(tree, '', SCRIPT_EXTENSIONS).some((path) => {
+      const source = tree.read(path)?.toString();
 
-    return (
-      !!source?.includes(UTILS_PACKAGE) && referencesConfigPackage(source, path)
-    );
-  });
+      return (
+        !!source?.includes(UTILS_PACKAGE) &&
+        referencesConfigPackage(source, path)
+      );
+    })
+  );
 }
 
 /**
