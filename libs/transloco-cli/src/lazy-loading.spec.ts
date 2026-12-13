@@ -349,6 +349,7 @@ describe('lazy loading', () => {
         'glob',
         'migrate/find-files',
         'migrate/ngx-translate/apply-matcher',
+        'migrate/ngx-translate/lang-change-handlers',
         'migrate/ngx-translate/migrate-ngx-translate',
         'migrate/ngx-translate/migration-matchers',
         'translation-files/index',
