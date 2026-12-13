@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const validator = vi.hoisted(() => vi.fn());
 
+// The bin runs what `transloco validate` does and reports a failure itself,
+// which is what the CLI's own specs cover. Here it is only handed the paths.
 vi.mock('@jsverse/transloco-cli/internal/validator', () => ({
-  default: validator,
+  runValidatorBin: validator,
 }));
 
 describe('transloco-validator bin', () => {
@@ -66,20 +68,6 @@ describe('transloco-validator bin', () => {
     expect(stdout).not.toHaveBeenCalled();
   });
 
-  it(`GIVEN a validator that fails
-      WHEN the bin runs
-      THEN the notice is written and the error still escapes`, async () => {
-    validator.mockImplementationOnce(() => {
-      throw new Error('Found duplicate keys');
-    });
-
-    await expect(runBin('i18n/en.json')).rejects.toThrow(
-      'Found duplicate keys',
-    );
-
-    expect(stderr).toHaveBeenCalledExactlyOnceWith(notice);
-  });
-
   it(`GIVEN deprecation warnings are turned off
       WHEN the bin runs
       THEN no notice is written and the files are still validated`, async () => {
@@ -89,5 +77,23 @@ describe('transloco-validator bin', () => {
 
     expect(stderr).not.toHaveBeenCalled();
     expect(validator).toHaveBeenCalledExactlyOnceWith(['i18n/en.json']);
+  });
+
+  it(`GIVEN a Node.js outside of the supported range
+      WHEN the bin runs
+      THEN it ends the process with code 1 before anything else is loaded or run`, async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('exit');
+    }) as never);
+    vi.spyOn(process.versions, 'node', 'get').mockReturnValue('22.0.0');
+
+    try {
+      await expect(runBin('i18n/en.json')).rejects.toThrow('exit');
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(validator).not.toHaveBeenCalled();
   });
 });

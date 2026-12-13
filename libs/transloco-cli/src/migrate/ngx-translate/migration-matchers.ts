@@ -1,4 +1,8 @@
 import { applyMatcher } from './apply-matcher';
+import {
+  migrateLangChangeHandlers,
+  takeOutMarks,
+} from './lang-change-handlers';
 
 /** An attribute of an element, with its value, quoted or not. */
 const ATTRIBUTE = `[^\\s=<>"'/]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'<>]+))?`;
@@ -20,6 +24,8 @@ const replacePipeName = (match: string) =>
   match.replace(/(\|\s*)translate\b/g, '$1transloco');
 
 const LEFT_PIPE_MESSAGE = `A translate pipe is left, migrate it by hand`;
+
+const LANG_CHANGE_HANDLER_MESSAGE = `langChanges$ emits the language string, not an event: the handler reads or passes on the event, or is not an inline function, so adjust it by hand`;
 
 export interface MatcherDef {
   /** What the names of the files it applies to end with, below the input folder. */
@@ -157,13 +163,32 @@ export function generateMatchers() {
       match.replace(/TranslateService|TranslatePipe/g, 'TranslocoService'),
   };
 
+  // Where the handlers of `langChanges$` that need a hand are, by the content
+  // of the file they are in.
+  const handlersByHand = new Map<string, number[]>();
+
   const serviceUsage = {
     ...noSpecFiles,
     // The whole file: every name the service is injected as.
     from: /[^]+/g,
-    to: migrateServiceUsage,
+    // This is the last step to change a source, so the content that is
+    // written is the one the warnings are given: they are looked up by it.
+    to: (content: string) => {
+      const { content: migrated, offsets } = takeOutMarks(
+        migrateServiceUsage(content),
+      );
+
+      // Not over the ones of a file that is the same, with nothing to print.
+      if (offsets.length > 0) handlersByHand.set(migrated, offsets);
+
+      return migrated;
+    },
     warn: (content: string) => [
       ...langChangeEventUsages(content),
+      ...(handlersByHand.get(content) ?? []).map((index) => ({
+        index,
+        message: LANG_CHANGE_HANDLER_MESSAGE,
+      })),
       ...serviceNames(content).flatMap((name) =>
         [
           ...content.matchAll(
@@ -404,7 +429,14 @@ function specifiers(names: string) {
  * with the event no longer compiles.
  */
 function langChangeEventUsages(content: string) {
-  // The names the event is imported under, `LangChangeEvent as E` is used as `E`
+  return usagesOf(content, eventTypeNames(content)).map(({ index }) => ({
+    index,
+    message: `LangChangeEvent has no counterpart, langChanges$ emits the language itself: type the handler as (lang: string) and use lang instead of event.lang`,
+  }));
+}
+
+/** The names the event is imported under, `LangChangeEvent as E` is used as `E`. */
+function eventTypeNames(content: string) {
   const names = new Set(['LangChangeEvent']);
 
   for (const [, alias] of content.matchAll(
@@ -413,6 +445,11 @@ function langChangeEventUsages(content: string) {
     names.add(alias);
   }
 
+  return names;
+}
+
+/** Where the names are used, outside the imports. */
+function usagesOf(content: string, names: Iterable<string>) {
   // Blanked out, so that the indexes stay the ones of the file. Only the
   // statement itself, as a file without semicolons has no end to stop at.
   const withoutImports = content.replace(
@@ -424,10 +461,42 @@ function langChangeEventUsages(content: string) {
     'g',
   );
 
-  return [...withoutImports.matchAll(usage)].map(({ index }) => ({
-    index,
-    message: `LangChangeEvent has no counterpart, langChanges$ emits the language itself: type the handler as (lang: string) and use lang instead of event.lang`,
-  }));
+  return [...withoutImports.matchAll(usage)];
+}
+
+/**
+ * Takes the `LangChangeEvent` out of the ngx-translate imports once nothing
+ * else uses it, which is when the handlers that were typed with it are rewritten.
+ */
+function dropUnusedEventImports(content: string) {
+  return content.replace(
+    /import(\s+type)?\s*{([^}]*)}\s*from\s*('|")(@?ngx-translate(?:\/[^'"]*)?)\3(;?)(\r?\n)?/g,
+    (
+      match,
+      type = '',
+      names: string,
+      quote: string,
+      module: string,
+      semicolon: string,
+      eol = '',
+    ) => {
+      const all = specifiers(names);
+      const kept = all.filter((specifier) => {
+        const [name, alias] = withoutType(specifier).split(/\s+as\s+/);
+
+        return (
+          name !== 'LangChangeEvent' ||
+          usagesOf(content, [alias ?? name]).length > 0
+        );
+      });
+
+      if (kept.length === all.length) return match;
+
+      return kept.length
+        ? `import${type} { ${kept.join(', ')} } from ${quote}${module}${quote}${semicolon}${eol}`
+        : '';
+    },
+  );
 }
 
 /** `type d` => `d` */
@@ -506,7 +575,23 @@ function nameRegex(name: string) {
  * injected as. A `get()` emits once, as it did, with `take(1)`.
  */
 function migrateServiceUsage(content: string) {
-  let migrated = content;
+  // The handlers of the streams come first, as they are found by the name the
+  // stream has in the source.
+  const { content: withHandlers, retyped } = migrateLangChangeHandlers(
+    content,
+    serviceNames(content).flatMap((name) =>
+      [
+        ...content.matchAll(
+          new RegExp(
+            `${nameRegex(name)}\\s*\\.\\s*onLangChange(?![\\w$])(?=\\s*(?!\\())`,
+            'g',
+          ),
+        ),
+      ].map(({ index, 0: match }) => index + match.length),
+    ),
+    eventTypeNames(content),
+  );
+  let migrated = withHandlers;
   let took = false;
 
   for (const name of serviceNames(content)) {
@@ -545,7 +630,9 @@ function migrateServiceUsage(content: string) {
       );
   }
 
-  return took ? importTake(migrated) : migrated;
+  if (took) migrated = importTake(migrated);
+
+  return retyped ? dropUnusedEventImports(migrated) : migrated;
 }
 
 /** The offset of the parenthesis closing the one at `open`, past the ones in strings, or -1. */

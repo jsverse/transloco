@@ -45,6 +45,10 @@
     "./internal/migrate": {
       "types": "./internal/migrate.d.ts",
       "default": "./internal/migrate.js"
+    },
+    "./internal/node-check": {
+      "types": "./internal/node-check.d.ts",
+      "default": "./internal/node-check.js"
     }
   },
   "main": "index.js",

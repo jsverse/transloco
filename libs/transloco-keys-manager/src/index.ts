@@ -1,16 +1,22 @@
 #!/usr/bin/env node
+// Ends the process on a Node.js the CLI does not support, before anything else loads.
+// Static on purpose, it is what runs first; the rest of the CLI is imported below.
+import '@jsverse/transloco-cli/internal/node-check';
 import commandLineArgs from 'command-line-args';
 import commandLineUsage from 'command-line-usage';
-import { warnDeprecatedBin } from '@jsverse/transloco-cli/internal/deprecation';
-import {
+import type { Config } from '@jsverse/transloco-cli/internal/keys-manager';
+
+// Imported once the check has passed: an old Node.js can't link what the CLI loads
+const { warnDeprecatedBin } =
+  await import('@jsverse/transloco-cli/internal/deprecation');
+const {
   allowUnknownProject,
   buildTranslationFiles,
-  Config,
   findMissingKeys,
   optionDefinitions,
   sections,
   warnUnsupportedOptions,
-} from '@jsverse/transloco-cli/internal/keys-manager';
+} = await import('@jsverse/transloco-cli/internal/keys-manager');
 
 // The action may follow options, so it's looked up the way the parser below finds it
 let action: string | undefined;

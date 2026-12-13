@@ -656,7 +656,7 @@ export class App {
 
     it(`GIVEN an onLangChange handler typed with LangChangeEvent
         WHEN the migration runs
-        THEN every use of the type is printed with its line, and its import is not`, () => {
+        THEN every use of the type is printed with its line, and its import is not, next to the handler`, () => {
       write(
         'app/a.ts',
         `import { inject } from '@angular/core';
@@ -669,7 +669,7 @@ export class A {
   private translate = inject(TranslateService);
 
   init() {
-    this.translate.onLangChange.subscribe((e: LangChangeEvent) => e.lang);
+    this.translate.onLangChange.subscribe((e: LangChangeEvent) => this.handle(e));
   }
 }
 `,
@@ -684,7 +684,39 @@ export class A {
         printed().filter((message) => message.startsWith(`⚠️ ${file}`)),
       ).toEqual([
         `⚠️ ${file}:9: LangChangeEvent has no counterpart, langChanges$ emits the language itself: type the handler as (lang: string) and use lang instead of event.lang`,
+        `⚠️ ${file}:9: langChanges$ emits the language string, not an event: the handler reads or passes on the event, or is not an inline function, so adjust it by hand`,
       ]);
+    });
+
+    it(`GIVEN a file that is the same as another one once migrated
+        WHEN the migration runs
+        THEN the handler to adjust by hand is printed in both`, () => {
+      const source = (
+        stream: string,
+      ) => `import { inject } from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
+
+export class A {
+  private translate = inject(TranslocoService);
+
+  init() {
+    this.translate.${stream}.subscribe(this.onChange);
+  }
+}
+`;
+      write('app/a.ts', source('onLangChange'));
+      write('app/b.ts', source('langChanges$'));
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      const warnings = printed().filter((message) =>
+        message.includes('langChanges$ emits the language string'),
+      );
+
+      expect(warnings).toHaveLength(2);
+      expect(warnings[0]).toContain(path.join('app', 'a.ts'));
+      expect(warnings[1]).toContain(path.join('app', 'b.ts'));
     });
 
     it(`GIVEN a file without semicolons, with a re-export after the class using LangChangeEvent
@@ -699,7 +731,7 @@ export class A {
   private translate = inject(TranslateService)
 
   init() {
-    this.translate.onLangChange.subscribe((e: LangChangeEvent) => e.lang)
+    this.translate.onLangChange.subscribe((e: LangChangeEvent) => handle(e))
   }
 }
 
@@ -714,7 +746,7 @@ export { foo } from './foo'
 
       expect(
         printed().filter((message) => message.startsWith(`⚠️ ${file}`)),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
     });
 
     it(`GIVEN an onLangChange handler typed with an aliased LangChangeEvent
@@ -729,7 +761,7 @@ export class A {
   private translate = inject(TranslateService);
 
   init() {
-    this.translate.onLangChange.subscribe((e: LCE) => e.lang);
+    this.translate.onLangChange.subscribe((e: LCE) => this.handle(e));
   }
 }
 `,
@@ -742,7 +774,97 @@ export class A {
 
       expect(
         printed().filter((message) => message.startsWith(`⚠️ ${file}`)),
-      ).toHaveLength(1);
+      ).toHaveLength(2);
+    });
+
+    it(`GIVEN onLangChange handlers that only read the language, typed with the event or not
+        WHEN the migration runs
+        THEN they take the language, the import of the event goes and nothing is printed for them`, () => {
+      write(
+        'app/a.ts',
+        `import { inject } from '@angular/core';
+import { LangChangeEvent, TranslateService } from '@ngx-translate/core';
+
+export class A {
+  private translate = inject(TranslateService);
+  lang = '';
+
+  init() {
+    this.translate.onLangChange.subscribe((e: LangChangeEvent) => (this.lang = e.lang));
+    this.translate.onLangChange.subscribe(({ lang }) => (this.lang = lang));
+    this.translate.onLangChange.subscribe({ next: (e) => (this.lang = e.lang) });
+  }
+}
+`,
+      );
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      expect(read('app/a.ts')).toBe(
+        `import { inject } from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
+
+export class A {
+  private translate = inject(TranslocoService);
+  lang = '';
+
+  init() {
+    this.translate.langChanges$.subscribe((e: string) => (this.lang = e));
+    this.translate.langChanges$.subscribe((lang) => (this.lang = lang));
+    this.translate.langChanges$.subscribe({ next: (e) => (this.lang = e) });
+  }
+}
+`,
+      );
+      expect(
+        printed().filter((message) =>
+          message.startsWith(`⚠️ ${path.join('app', 'a.ts')}`),
+        ),
+      ).toEqual([]);
+    });
+
+    it(`GIVEN onLangChange handlers that read more than the language, after a use of the type that moves the lines
+        WHEN the migration runs
+        THEN the streams are renamed and each handler is printed with its line in the migrated file`, () => {
+      write(
+        'app/a.ts',
+        `import { inject } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
+
+export class A {
+  private translate = inject(TranslateService);
+  first = this.translate.get('first');
+
+  init() {
+    this.translate.onLangChange.subscribe((e) => this.load(e.translations));
+    this.translate.onLangChange.subscribe(this.onChange);
+    this.translate.onLangChange.subscribe(() => this.refresh());
+  }
+}
+`,
+      );
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      const file = path.join('app', 'a.ts');
+      const migrated = read('app/a.ts').split('\n');
+      const message = `langChanges$ emits the language string, not an event: the handler reads or passes on the event, or is not an inline function, so adjust it by hand`;
+
+      const line = (text: string) =>
+        migrated.findIndex((content) => content.includes(text)) + 1;
+
+      // One more than in the source, as the import of take is added above.
+      expect(line('this.onChange')).toBe(11);
+      expect(
+        printed().filter((printedMessage) =>
+          printedMessage.startsWith(`⚠️ ${file}`),
+        ),
+      ).toEqual([
+        `⚠️ ${file}:${line('load(e.translations)')}: ${message}`,
+        `⚠️ ${file}:11: ${message}`,
+      ]);
     });
 
     it(`GIVEN a use without a counterpart below a get() call, in a file with no rxjs import

@@ -31,9 +31,13 @@ interface Allowed {
 /** What it takes to parse the arguments, print the help or the version and report an error. */
 const program: Allowed = {
   files: [
-    // The program, with the package.json it reads inlined.
     'bin.js',
     'chunks/errors.js',
+    // The program, that the bin loads once the Node.js version is checked.
+    'chunks/main.js',
+    // The check of the Node.js version, the first thing the bin does.
+    'chunks/node-version.js',
+    // The package.json it reads inlined.
     'chunks/package-info.js',
   ],
   packages: ['@commander-js/extra-typings', 'commander'],
@@ -42,7 +46,7 @@ const validate: Allowed = {
   files: [
     ...program.files,
     'chunks/commands/validate.js',
-    'chunks/validator.js',
+    'chunks/validate.js',
   ],
   packages: [...program.packages, 'find-duplicated-property-keys'],
 };
@@ -59,6 +63,7 @@ const translationFolders: Allowed = {
     ...program.files,
     'chunks/config-path.js',
     'chunks/file-system.js',
+    'chunks/load-error.js',
     'chunks/node-file-reader.js',
     'chunks/real-path.js',
     'chunks/translation-files.js',
@@ -101,11 +106,11 @@ const migrateAngularI18n: Allowed = {
     'chunks/commands/migrate-angular-i18n.js',
     'chunks/config-path.js',
     'chunks/file-system.js',
+    'chunks/load-error.js',
     'chunks/migrate-angular-i18n.js',
+    'chunks/migrate/angular-i18n/migrate-angular-i18n.js',
     'chunks/peers.js',
     'chunks/real-path.js',
-    // The bundler's helper for the namespace the command gets from `import()`.
-    'chunks/rolldown-runtime.js',
     'chunks/style.js',
     'chunks/transloco-utils.js',
   ],
@@ -124,13 +129,13 @@ const init: Allowed = {
     ...program.files,
     'chunks/commands/init.js',
     'chunks/file-system.js',
-    'chunks/init/translations-path.js',
+    'chunks/load-error.js',
     'chunks/real-path.js',
     'chunks/resolve-project-base-path.js',
-    // The bundler's helper for `resolve-project-base-path`, which a command also loads with `import()`.
-    'chunks/rolldown-runtime.js',
     'chunks/style.js',
+    'chunks/translations-path.js',
     'chunks/transloco-utils.js',
+    'chunks/validation.js',
     'chunks/validators.utils.js',
   ],
   packages: [
