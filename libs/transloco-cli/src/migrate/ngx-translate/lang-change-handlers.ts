@@ -153,7 +153,7 @@ function subscribeEdits(
   close: number,
   eventTypes: ReadonlySet<string>,
 ) {
-  const [first] = split(content, open + 1, close);
+  const [first, ...rest] = split(content, open + 1, close);
 
   // Nothing handles the events, or only the errors and the completion do.
   if (!first || /^(?:undefined|null)$/.test(slice(content, first))) {
@@ -161,6 +161,14 @@ function subscribeEdits(
   }
 
   if (content[first.start] !== '{') {
+    // The body of an arrow function that is not in braces ends at a comma,
+    // which might be the one between type arguments, `use<A, B>(e.lang)`.
+    const text = slice(content, first);
+
+    if (rest.length > 0 && !text.endsWith('}') && text.includes('<')) {
+      return undefined;
+    }
+
     return functionEdits(content, first, eventTypes);
   }
 
@@ -168,6 +176,7 @@ function subscribeEdits(
   const members = split(content, first.start + 1, first.end - 1);
   let next: Range | undefined;
   let isMethod = false;
+  // Whether a member after the `next` might replace it.
   let unclear = false;
 
   for (const member of members) {
@@ -178,8 +187,11 @@ function subscribeEdits(
     if (method) {
       next = member;
       isMethod = true;
+      unclear = false;
     } else if (property) {
       next = { start: member.start + property[0].length, end: member.end };
+      isMethod = false;
+      unclear = false;
     } else if (/^next\s*$/.test(text)) {
       return undefined;
     } else if (/^(?:\.\.\.|\[|['"`])/.test(text)) {
@@ -188,7 +200,9 @@ function subscribeEdits(
     }
   }
 
-  if (!next) return unclear ? undefined : noEdits;
+  if (unclear) return undefined;
+
+  if (!next) return noEdits;
 
   return isMethod
     ? methodEdits(content, next, eventTypes)

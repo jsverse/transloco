@@ -688,6 +688,37 @@ export class A {
       ]);
     });
 
+    it(`GIVEN a file that is the same as another one once migrated
+        WHEN the migration runs
+        THEN the handler to adjust by hand is printed in both`, () => {
+      const source = (
+        stream: string,
+      ) => `import { inject } from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
+
+export class A {
+  private translate = inject(TranslocoService);
+
+  init() {
+    this.translate.${stream}.subscribe(this.onChange);
+  }
+}
+`;
+      write('app/a.ts', source('onLangChange'));
+      write('app/b.ts', source('langChanges$'));
+      process.chdir(dir);
+
+      migrateNgxTranslate({ input: 'app' });
+
+      const warnings = printed().filter((message) =>
+        message.includes('langChanges$ emits the language string'),
+      );
+
+      expect(warnings).toHaveLength(2);
+      expect(warnings[0]).toContain(path.join('app', 'a.ts'));
+      expect(warnings[1]).toContain(path.join('app', 'b.ts'));
+    });
+
     it(`GIVEN a file without semicolons, with a re-export after the class using LangChangeEvent
         WHEN the migration runs
         THEN the use of the type is printed`, () => {

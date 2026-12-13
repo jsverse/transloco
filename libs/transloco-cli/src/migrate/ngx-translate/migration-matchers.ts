@@ -178,7 +178,8 @@ export function generateMatchers() {
         migrateServiceUsage(content),
       );
 
-      handlersByHand.set(migrated, offsets);
+      // Not over the ones of a file that is the same, with nothing to print.
+      if (offsets.length > 0) handlersByHand.set(migrated, offsets);
 
       return migrated;
     },

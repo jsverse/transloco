@@ -216,6 +216,19 @@ describe('onLangChange handlers', () => {
       },
     );
 
+    it(`GIVEN an observer where the next is after the spread
+        WHEN the migration runs
+        THEN the next is rewritten`, () => {
+      const result = migrate(
+        `this.translate.onLangChange.subscribe({ ...observer, next: (e) => e.lang });`,
+      );
+
+      expect(result.body).toBe(
+        `this.translate.langChanges$.subscribe({ ...observer, next: (e) => e });`,
+      );
+      expect(result.warnings).toEqual([]);
+    });
+
     it(`GIVEN a handler typed with the event, the last use of it
         WHEN the migration runs
         THEN the import of the event is dropped, and the rest of the import stays`, () => {
@@ -355,6 +368,18 @@ const last: LangChangeEvent | undefined = undefined;`,
       [
         'an observer is spread',
         `this.translate.onLangChange.subscribe({ ...observer });`,
+      ],
+      [
+        'an observer is spread after the next',
+        `this.translate.onLangChange.subscribe({ next: (e) => e.lang, ...observer });`,
+      ],
+      [
+        'the body of the handler has type arguments and an error handler follows',
+        `this.translate.onLangChange.subscribe((e) => use<string>(e.lang), (err) => report(err));`,
+      ],
+      [
+        'the body of the handler has type arguments with a comma',
+        `this.translate.onLangChange.subscribe((e) => consume<string, number>(e.lang, 1));`,
       ],
       [
         'an operator reads the event',
