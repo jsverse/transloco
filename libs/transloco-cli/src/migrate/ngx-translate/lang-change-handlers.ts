@@ -182,8 +182,8 @@ function subscribeEdits(
       next = { start: member.start + property[0].length, end: member.end };
     } else if (/^next\s*$/.test(text)) {
       return undefined;
-    } else if (/^(?:\.\.\.|\[)/.test(text)) {
-      // A spread or a computed key might hold the `next`.
+    } else if (/^(?:\.\.\.|\[|['"`])/.test(text)) {
+      // A spread, a computed or a quoted key might hold the `next`.
       unclear = true;
     }
   }
@@ -347,8 +347,10 @@ function analyze(
     trimmed(content, range),
   );
 
-  // No parameter, so no event is read.
-  if (list.length === 0) return noEdits;
+  // No parameter, so no event is read, but for a function that has `arguments`.
+  if (list.length === 0) {
+    return hasArguments && usesArguments(content, body) ? undefined : noEdits;
+  }
 
   if (list.length > 1) return undefined;
 
@@ -533,7 +535,7 @@ function startsRegex(content: string, at: number) {
 
   return (
     before === '' ||
-    /[(,=:[!&|?{};]$/.test(before) ||
+    /[(,=:[!&|?{};>]$/.test(before) ||
     /(?<![\w$.])(?:return|typeof|case|void|delete|in|of|yield|await)$/.test(
       before,
     )

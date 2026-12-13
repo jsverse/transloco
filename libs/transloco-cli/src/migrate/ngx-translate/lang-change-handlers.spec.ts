@@ -125,6 +125,11 @@ describe('onLangChange handlers', () => {
         `this.translate.langChanges$.subscribe((e) => e.match(/e.lang/) ?? e.replace(/'/g, ''));`,
       ],
       [
+        'a regular expression with a parenthesis, right after the arrow',
+        `this.translate.onLangChange.subscribe((e) => /\\)/.test(e.lang));`,
+        `this.translate.langChanges$.subscribe((e) => /\\)/.test(e));`,
+      ],
+      [
         'a division',
         `this.translate.onLangChange.subscribe((e) => (total / count) * e.lang.length);`,
         `this.translate.langChanges$.subscribe((e) => (total / count) * e.length);`,
@@ -243,6 +248,14 @@ const last: LangChangeEvent | undefined = undefined;`,
 
   describe('left for the user', () => {
     it.each([
+      [
+        'a function without parameters reads the event as its arguments',
+        `this.translate.onLangChange.subscribe(function () { return arguments[0].lang; });`,
+      ],
+      [
+        'the observer has a quoted key that might be the next',
+        `this.translate.onLangChange.subscribe({ 'next': (e) => e.lang });`,
+      ],
       [
         'the translations are read',
         `this.translate.onLangChange.subscribe((e) => load(e.translations));`,
