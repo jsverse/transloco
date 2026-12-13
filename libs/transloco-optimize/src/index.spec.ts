@@ -139,4 +139,22 @@ describe('transloco-optimize bin', () => {
     );
     expect(stderr).not.toHaveBeenCalled();
   });
+
+  it(`GIVEN a Node.js outside of the supported range
+      WHEN the bin runs
+      THEN it ends the process with code 1 before anything else is loaded or run`, async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('exit');
+    }) as never);
+    vi.spyOn(process.versions, 'node', 'get').mockReturnValue('22.0.0');
+
+    try {
+      await expect(runBin('dist')).rejects.toThrow('exit');
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(getTranslationFiles).not.toHaveBeenCalled();
+  });
 });

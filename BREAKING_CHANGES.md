@@ -51,7 +51,7 @@ nx migrate @jsverse/transloco  # Nx
 
 ## Transloco Keys Manager, Optimize, Scoped Libs, Utils & Validator
 
-- Node.js `^22.18.0 || >=24` is now required. `ng update` warns when it runs on a Node.js version outside that range. `@jsverse/transloco-schematics` reads the Transloco config through `@jsverse/transloco-cli` and now needs the same Node versions.
+- Node.js `^22.18.0 || >=24` is now required. `ng update` warns when it runs on a Node.js version outside that range. The `transloco` bin, and the bins of the packages it supersedes, print one line saying so on stderr and exit with code `1` on a Node.js version outside that range, without running anything. `@jsverse/transloco-schematics` reads the Transloco config through `@jsverse/transloco-cli` and now needs the same Node versions.
 - The watcher of Transloco Scoped Libs moved from `chokidar` 3 to 5, which is ESM-only. It now comes with `@jsverse/transloco-cli`, which Scoped Libs runs on.
 
 ## Transloco Schematics

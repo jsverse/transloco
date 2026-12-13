@@ -1,15 +1,11 @@
 #!/usr/bin/env node
-import { describeError } from './errors';
-import { createProgram } from './program';
+import { assertSupportedNode } from './node-version';
 
-createProgram()
-  .parseAsync(process.argv)
-  .catch((error: unknown) => {
-    const { message, exitCode } = describeError(error);
+// Before the program, and everything it loads, is so much as parsed: an old
+// Node.js can't run it and may not even be able to read it. What is imported
+// above has to stay plain enough for any Node.js there is.
+assertSupportedNode();
 
-    // A failing command may leave a spinner or a file watcher behind, either of
-    // which keeps the process alive, so it has to be ended explicitly. That
-    // waits for the message to be written, as stderr isn't always synchronous.
-    process.exitCode = exitCode;
-    process.stderr.write(`${message}\n`, () => process.exit(exitCode));
-  });
+const { main } = await import('./main');
+
+await main();

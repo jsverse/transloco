@@ -34,6 +34,7 @@ export default defineConfig({
     'internal/deprecation': 'src/deprecation/index.ts',
     'internal/keys-manager': 'src/keys-manager/index.ts',
     'internal/migrate': 'src/migrate/index.ts',
+    'internal/node-check': 'src/node-check.ts',
     'internal/optimize': 'src/optimize/index.ts',
     'internal/scoped-libs': 'src/scoped-libs/index.ts',
     'internal/translation-files': 'src/translation-files/index.ts',

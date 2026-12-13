@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Ends the process on a Node.js the CLI does not support, before anything else loads
+import '@jsverse/transloco-cli/internal/node-check';
 import { warnDeprecatedBin } from '@jsverse/transloco-cli/internal/deprecation';
 import commandLineArgs from 'command-line-args';
 import {

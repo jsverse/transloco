@@ -50,6 +50,11 @@ describe('transloco bin', () => {
     return new CliError(message, exitCode);
   }
 
+  /** Pretends to run on another Node.js, until `afterEach` puts the real one back. */
+  function runOnNode(version: string) {
+    vi.spyOn(process.versions, 'node', 'get').mockReturnValue(version);
+  }
+
   /** Runs the bin and lets its rejection handler and the stderr flush complete. */
   async function runBin() {
     await import('./bin');
@@ -113,5 +118,37 @@ describe('transloco bin', () => {
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  it(`GIVEN a Node.js outside of the supported range
+      WHEN the bin runs
+      THEN one line is written to stderr, the process exits with code 1 and the program never runs`, async () => {
+    runOnNode('22.0.0');
+    const { readPackageJson } = await import('./package-info');
+    // The exit is a no-op here, so the code after it would run. In the real
+    // one it never does, so only the output is looked at.
+    exit.mockImplementation((() => {
+      throw new Error('exit');
+    }) as never);
+
+    await expect(import('./bin')).rejects.toThrow('exit');
+
+    expect(written).toEqual([
+      `transloco needs Node ${readPackageJson().engines.node}, and this is Node 22.0.0.\n`,
+    ]);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(parseAsync).not.toHaveBeenCalled();
+  });
+
+  it(`GIVEN a supported Node.js
+      WHEN the bin runs
+      THEN nothing is written about the version`, async () => {
+    runOnNode('24.0.0');
+    parseAsync.mockResolvedValueOnce(undefined);
+
+    await runBin();
+
+    expect(written).toEqual([]);
+    expect(parseAsync).toHaveBeenCalledOnce();
   });
 });
