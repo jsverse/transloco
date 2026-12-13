@@ -91,7 +91,7 @@
     "find-duplicated-property-keys": "1.2.9",
     "flat": "6.0.1",
     "gettext-parser": "8.0.0",
-    "glob": "13.0.6",
+    "glob": "15.0.3",
     "jsonc-parser": "3.3.1",
     "yocto-spinner": "1.2.2"
   },
