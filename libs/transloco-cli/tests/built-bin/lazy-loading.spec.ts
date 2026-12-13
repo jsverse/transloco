@@ -46,7 +46,7 @@ const validate: Allowed = {
   files: [
     ...program.files,
     'chunks/commands/validate.js',
-    'chunks/validator.js',
+    'chunks/validate.js',
   ],
   packages: [...program.packages, 'find-duplicated-property-keys'],
 };

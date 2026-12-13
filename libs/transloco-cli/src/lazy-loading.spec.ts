@@ -231,7 +231,6 @@ describe('lazy loading', () => {
     expect([...loaded].sort()).toEqual([
       'commands/validate',
       'find-duplicated-property-keys',
-      'validator/index',
       'validator/transloco-validator',
     ]);
   });
