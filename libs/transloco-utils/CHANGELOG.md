@@ -1,3 +1,13 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+### 🩹 Fixes
+
+- upgrade glob and clear the audit findings ([#1070](https://github.com/jsverse/transloco/pull/1070))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.6 (2026-12-12)
 
 ### 🚀 Features

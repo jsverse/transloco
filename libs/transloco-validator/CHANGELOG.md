@@ -1,3 +1,13 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+### 🩹 Fixes
+
+- **cli:** fail fast on old Node and fix langChange migration ([#1071](https://github.com/jsverse/transloco/pull/1071))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.6 (2026-12-12)
 
 ### 🚀 Features
