@@ -63,6 +63,18 @@ describe('onLangChange handlers', () => {
         `this.translate.langChanges$.subscribe(e => (this.lang = e));`,
       ],
       [
+        'a handler next to an identifier that ends with a letter outside ASCII',
+        `const donnée = { lang: 'fr' };
+this.translate.onLangChange.subscribe((e) => use(donnée.lang, e.lang));`,
+        `const donnée = { lang: 'fr' };
+this.translate.langChanges$.subscribe((e) => use(donnée.lang, e));`,
+      ],
+      [
+        'a parameter named with letters outside ASCII',
+        `this.translate.onLangChange.subscribe((événement) => use(événement.lang));`,
+        `this.translate.langChanges$.subscribe((événement) => use(événement));`,
+      ],
+      [
         'an arrow function with an expression body',
         `this.translate.onLangChange.subscribe((e) => e.lang);`,
         `this.translate.langChanges$.subscribe((e) => e);`,

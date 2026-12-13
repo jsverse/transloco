@@ -120,7 +120,8 @@ function handlerEdits(
   }
 }
 
-const IDENTIFIER = /^[A-Za-z_$][\w$]*/;
+// Unicode-aware: `donnée` is one identifier, not `donn` followed by `e`
+const IDENTIFIER = /^[\p{ID_Start}_$][\p{ID_Continue}$]*/u;
 
 /**
  * Operators that neither read the events nor change them: what they take
@@ -312,7 +313,7 @@ function parseFunction(
 
       if (
         arrow === -1 ||
-        !/^[\w$.\s<>[\]|]*$/.test(content.slice(at + 1, arrow))
+        !/^[\p{ID_Continue}$.\s<>[\]|]*$/u.test(content.slice(at + 1, arrow))
       ) {
         return undefined;
       }
@@ -371,7 +372,8 @@ function analyze(
   const [param] = list;
   const text = slice(content, param);
   const destructured = /^\{\s*lang\s*,?\s*\}\s*(?::\s*([^]+))?$/.exec(text);
-  const named = /^([A-Za-z_$][\w$]*)\s*(?::\s*([^]+))?$/.exec(text);
+  const named =
+    /^([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*(?::\s*([^]+))?$/u.exec(text);
   const annotation = (destructured ?? named)?.[destructured ? 1 : 2]?.trim();
 
   // A type that is not the event's, `any` or `string` could be anything. The
@@ -459,7 +461,9 @@ function langReads(
 
       if (identifier !== name || isMember(content, from)) return;
 
-      const read = /^\s*\.\s*lang(?![\w$])/.exec(content.slice(to, body.end));
+      const read = /^\s*\.\s*lang(?![\p{ID_Continue}$])/u.exec(
+        content.slice(to, body.end),
+      );
 
       if (!read) {
         safe = false;
@@ -512,7 +516,7 @@ function isWrittenTo(content: string, from: number, to: number, end: number) {
 function word(content: string, at: number, name: string) {
   return (
     content.startsWith(name, at) &&
-    !/[\w$]/.test(content[at + name.length] ?? '')
+    !/[\p{ID_Continue}$]/u.test(content[at + name.length] ?? '')
   );
 }
 
@@ -550,7 +554,7 @@ function startsRegex(content: string, at: number) {
   return (
     before === '' ||
     /[(,=:[!&|?{};>]$/.test(before) ||
-    /(?<![\w$.])(?:return|typeof|case|void|delete|in|of|yield|await)$/.test(
+    /(?<![\p{ID_Continue}$.])(?:return|typeof|case|void|delete|in|of|yield|await)$/u.test(
       before,
     )
   );
@@ -735,13 +739,14 @@ function walkCode(
 
     if (end !== i) {
       i = end;
-    } else if (/[A-Za-z_$]/.test(char)) {
-      const identifier = /^[\w$]+/.exec(content.slice(i, to))?.[0] ?? char;
+    } else if (/[\p{ID_Start}_$]/u.test(char)) {
+      const identifier =
+        /^[\p{ID_Continue}$]+/u.exec(content.slice(i, to))?.[0] ?? char;
 
       visit(identifier, i, i + identifier.length);
       i += identifier.length;
     } else if (/\d/.test(char)) {
-      i += /^[\w$]+/.exec(content.slice(i, to))?.[0].length ?? 1;
+      i += /^[\p{ID_Continue}$]+/u.exec(content.slice(i, to))?.[0].length ?? 1;
     } else {
       i++;
     }
