@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Ends the process on a Node.js the CLI does not support, before anything else loads.
 // Static on purpose, it is what runs first; the rest of the CLI is imported below.
-// eslint-disable-next-line @nx/enforce-module-boundaries
 import '@jsverse/transloco-cli/internal/node-check';
 import commandLineArgs from 'command-line-args';
 import commandLineUsage from 'command-line-usage';

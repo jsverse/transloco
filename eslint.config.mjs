@@ -59,6 +59,9 @@ export default [
         {
           enforceBuildableLibDependency: true,
           allow: [],
+          // The legacy tool bins import the CLI's Node.js version check statically and
+          // everything else lazily, so the check runs before an old Node.js links the rest.
+          checkDynamicDependenciesExceptions: ['transloco-cli'],
           depConstraints: [
             {
               sourceTag: '*',
