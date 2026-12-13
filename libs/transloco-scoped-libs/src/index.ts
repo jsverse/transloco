@@ -1,10 +1,16 @@
 #!/usr/bin/env node
-// Ends the process on a Node.js the CLI does not support, before anything else loads
+// Ends the process on a Node.js the CLI does not support, before anything else loads.
+// Static on purpose, it is what runs first; the rest of the CLI is imported below.
+// eslint-disable-next-line @nx/enforce-module-boundaries
 import '@jsverse/transloco-cli/internal/node-check';
-import { getGlobalConfig } from '@jsverse/transloco-cli';
-import { warnDeprecatedBin } from '@jsverse/transloco-cli/internal/deprecation';
 import commandLineArgs from 'command-line-args';
-import run from '@jsverse/transloco-cli/internal/scoped-libs';
+
+// Imported once the check has passed: an old Node.js can't link what the CLI loads
+const { getGlobalConfig } = await import('@jsverse/transloco-cli');
+const { warnDeprecatedBin } =
+  await import('@jsverse/transloco-cli/internal/deprecation');
+const { default: run } =
+  await import('@jsverse/transloco-cli/internal/scoped-libs');
 
 warnDeprecatedBin('transloco-scoped-libs');
 
