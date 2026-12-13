@@ -1,6 +1,6 @@
 {
   "name": "@jsverse/transloco-cli",
-  "version": "9.0.0-alpha.6",
+  "version": "9.0.0-alpha.7",
   "description": "The unified Transloco command line: extract, find, validate, optimize, scoped-libs, join, split, migrate and init",
   "license": "MIT",
   "repository": {

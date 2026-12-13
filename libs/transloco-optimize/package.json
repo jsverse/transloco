@@ -1,6 +1,6 @@
 {
   "name": "@jsverse/transloco-optimize",
-  "version": "9.0.0-alpha.6",
+  "version": "9.0.0-alpha.7",
   "description": "Transloco optimization process for production environments",
   "license": "MIT",
   "repository": {
@@ -32,7 +32,7 @@
     "optimize"
   ],
   "dependencies": {
-    "@jsverse/transloco-cli": "^9.0.0-alpha.6",
+    "@jsverse/transloco-cli": "^9.0.0-alpha.7",
     "command-line-args": "6.0.2",
     "tslib": "^2.8.1"
   }
