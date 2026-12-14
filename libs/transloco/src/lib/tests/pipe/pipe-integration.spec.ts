@@ -93,6 +93,32 @@ describe('Transloco Pipe', () => {
       expect(spectator.query('h1')).toHaveText('Title spanish');
       expect(spectator.query('span')).toHaveText('alert netanel spanish');
     }));
+
+    it(`GIVEN pipe with reRenderOnLangChange enabled
+        WHEN the translation keys are shown and then hidden
+        THEN should render the keys and then the translations`, fakeAsync(() => {
+      spectator = createComponent({
+        detectChanges: false,
+        providers: [listenToLangChangesProvider],
+      });
+      const service = spectator.inject(TranslocoService);
+      spectator.detectChanges();
+      runLoader();
+      spectator.detectChanges();
+      expect(spectator.query('p')).toHaveText('home english');
+      service.setShowTranslationKeys(true);
+      runLoader();
+      spectator.detectChanges();
+      expect(spectator.query('p')).toHaveExactText('home');
+      expect(spectator.query('h1')).toHaveExactText('nested.title');
+      expect(spectator.query('span')).toHaveExactText('alert');
+      service.setShowTranslationKeys(false);
+      runLoader();
+      spectator.detectChanges();
+      expect(spectator.query('p')).toHaveText('home english');
+      expect(spectator.query('h1')).toHaveText('Title english');
+      expect(spectator.query('span')).toHaveText('alert netanel english');
+    }));
   });
 
   describe('Provider lang', () => {
