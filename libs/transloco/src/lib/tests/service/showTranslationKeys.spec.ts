@@ -93,6 +93,29 @@ describe('showTranslationKeys', () => {
     expect(service.translateObject('home')).toEqual('home');
   }));
 
+  it(`GIVEN a TranslocoService with English translations loaded and the keys shown
+      WHEN translating a key that resolves to an array
+      THEN should return an array of the same length with the key and the index of each item`, fakeAsync(() => {
+    loadLang(service);
+    service.setShowTranslationKeys(true);
+    expect(service.translate('array')).toEqual(['array.0', 'array.1']);
+    expect(service.translateObject('array')).toEqual(['array.0', 'array.1']);
+  }));
+
+  it(`GIVEN a TranslocoService with a translation object that holds arrays and the keys shown
+      WHEN calling translateObject with the key of that object
+      THEN should keep the arrays and replace each of their leaves with its full path`, fakeAsync(() => {
+    loadLang(service);
+    service.setTranslation({
+      menu: { items: ['One', 'Two'], steps: [{ title: 'First' }] },
+    });
+    service.setShowTranslationKeys(true);
+    expect(service.translateObject('menu')).toEqual({
+      items: ['menu.items.0', 'menu.items.1'],
+      steps: [{ title: 'menu.steps.0.title' }],
+    });
+  }));
+
   it(`GIVEN a TranslocoService with a subscription to langChanges$
       WHEN calling setShowTranslationKeys with a new value and then with the same value
       THEN should emit the active language only when the value changed`, () => {

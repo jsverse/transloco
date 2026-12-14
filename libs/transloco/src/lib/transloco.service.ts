@@ -61,6 +61,27 @@ import {
 let _service: TranslocoService | undefined;
 
 /**
+ * Replaces a translation value with its key. Arrays and objects keep their shape,
+ * and each of their leaves is replaced with the path that leads to it (`key.0`, `key.0.title`).
+ */
+function toKeys(value: unknown, key: string): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item, index) => toKeys(item, `${key}.${index}`));
+  }
+
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([prop, item]) => [
+        prop,
+        toKeys(item, `${key}.${prop}`),
+      ]),
+    );
+  }
+
+  return key;
+}
+
+/**
  * Standalone version of {@link TranslocoService#translate} for use outside Angular's DI context.
  * Requires {@link provideGlobalTranslateFn} in your providers. Returns `''` if not initialized.
  *
@@ -240,6 +261,7 @@ export class TranslocoService {
   /**
    * Renders the translation keys instead of their values, to find the key behind a text when debugging.
    * A scoped key is rendered with its scope, as it is stored in the translation object.
+   * An array keeps its shape, and each of its items is rendered as the key followed by its index (`key.0`).
    *
    * The change is emitted through `langChanges$`, so whatever re-renders on a language change
    * re-renders here as well (see the `reRenderOnLangChange` config).
@@ -383,12 +405,12 @@ export class TranslocoService {
 
     key = this.config.scopes.autoPrefixKeys && scope ? `${scope}.${key}` : key;
 
-    if (this.showKeys()) {
-      return key as T;
-    }
-
     const translation = this.getTranslation(resolveLang);
     const value = translation[key];
+
+    if (this.showKeys()) {
+      return toKeys(value, key) as T;
+    }
 
     if (!value) {
       return this._handleMissingKey(key, value, params);
@@ -937,7 +959,7 @@ export class TranslocoService {
     for (const currentKey in translation) {
       if (currentKey.startsWith(prefix)) {
         result[currentKey.replace(prefix, '')] = asKeys
-          ? currentKey
+          ? toKeys(translation[currentKey], currentKey)
           : translation[currentKey];
       }
     }
