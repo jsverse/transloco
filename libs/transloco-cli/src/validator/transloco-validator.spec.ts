@@ -89,6 +89,16 @@ describe('transloco-validator', () => {
     );
   });
 
+  it(`GIVEN an unterminated ICU quote containing an unclosed brace
+      WHEN it is validated
+      THEN it throws`, () => {
+    const file = write('en.json', '{"message": "Say \'{name"}');
+
+    expect(() => validator([file])).toThrow(
+      `Found unbalanced curly braces: message (${file})`,
+    );
+  });
+
   it(`GIVEN unbalanced braces inside an array or multiple keys
       WHEN it is validated
       THEN every offending key path is reported`, () => {
@@ -134,7 +144,9 @@ describe('transloco-validator', () => {
         interpolated: 'Hello {{ name }}',
         contraction: "Don't forget {{ name }}!",
         plural: '{count, plural, =0 {none} other {# items}}',
+        pluralQuotedHash: "{n, plural, other {'# {'}}",
         escaped: "Use '{'literal'}' and ''quote'' with {{ param }}",
+        quotedLiteral: "Say '{name'",
         number: 42,
         flag: true,
         items: ['a', '{{ b }}'],

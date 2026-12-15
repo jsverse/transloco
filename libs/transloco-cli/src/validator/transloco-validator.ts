@@ -10,25 +10,31 @@ function hasUnbalancedBraces(text: string): boolean {
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
 
-    // ICU MessageFormat escapes `{` and `}` by wrapping them in single quotes
-    // (e.g. `'{'literal'}'`), while `''` represents a literal apostrophe.
+    // ICU MessageFormat escapes `{`, `}`, and plural `#` by wrapping them in
+    // single quotes (e.g. `'{'literal'}'`), while `''` represents a literal
+    // apostrophe. Only skip the span when a closing apostrophe is present.
     if (ch === "'") {
       const next = text[i + 1];
       if (next === "'") {
         i++;
         continue;
       }
-      if (next === '{' || next === '}') {
-        i += 2;
-        while (i < text.length) {
-          if (text[i] === "'") {
-            if (text[i + 1] === "'") {
-              i += 2;
+      if (next === '{' || next === '}' || (depth > 0 && next === '#')) {
+        let j = i + 2;
+        let closed = false;
+        while (j < text.length) {
+          if (text[j] === "'") {
+            if (text[j + 1] === "'") {
+              j += 2;
               continue;
             }
+            closed = true;
             break;
           }
-          i++;
+          j++;
+        }
+        if (closed) {
+          i = j;
         }
         continue;
       }
