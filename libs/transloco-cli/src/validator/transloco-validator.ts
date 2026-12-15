@@ -2,19 +2,120 @@ import fs from 'fs';
 
 import findDuplicatedPropertyKeys from 'find-duplicated-property-keys';
 
+const IDENTIFIER_SEGMENT = /^[A-Za-z0-9_-]+$/;
+
+function hasUnbalancedBraces(text: string): boolean {
+  let depth = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    // ICU MessageFormat escapes `{` and `}` by wrapping them in single quotes
+    // (e.g. `'{'literal'}'`), while `''` represents a literal apostrophe.
+    if (ch === "'") {
+      const next = text[i + 1];
+      if (next === "'") {
+        i++;
+        continue;
+      }
+      if (next === '{' || next === '}') {
+        i += 2;
+        while (i < text.length) {
+          if (text[i] === "'") {
+            if (text[i + 1] === "'") {
+              i += 2;
+              continue;
+            }
+            break;
+          }
+          i++;
+        }
+        continue;
+      }
+      continue;
+    }
+
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth < 0) {
+        return true;
+      }
+    }
+  }
+
+  return depth !== 0;
+}
+
+function formatKeyPath(segments: readonly (string | number)[]): string {
+  if (segments.length === 0) {
+    return '<root>';
+  }
+
+  let out = '';
+  for (const seg of segments) {
+    if (typeof seg === 'number') {
+      out += `[${seg}]`;
+    } else if (IDENTIFIER_SEGMENT.test(seg)) {
+      out += out ? `.${seg}` : seg;
+    } else {
+      out += `[${JSON.stringify(seg)}]`;
+    }
+  }
+
+  return out;
+}
+
+function findUnbalancedBraces(
+  value: unknown,
+  segments: (string | number)[] = [],
+  out: string[] = [],
+): string[] {
+  if (typeof value === 'string') {
+    if (hasUnbalancedBraces(value)) {
+      out.push(formatKeyPath(segments));
+    }
+    return out;
+  }
+
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      findUnbalancedBraces(value[i], [...segments, i], out);
+    }
+    return out;
+  }
+
+  if (value !== null && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) {
+      findUnbalancedBraces(nested, [...segments, key], out);
+    }
+  }
+
+  return out;
+}
+
 export default function (translationFilePaths: string[]) {
   translationFilePaths.forEach((path) => {
     // Strip a leading BOM - some editors add one and it breaks JSON.parse.
     const translation = fs.readFileSync(path, 'utf-8').replace(/^\uFEFF/, '');
 
     // Verify that we can parse the JSON
-    JSON.parse(translation);
+    const parsed: unknown = JSON.parse(translation);
 
     // Verify that we don't have any duplicate keys
     const result = findDuplicatedPropertyKeys(translation);
     if (result.length) {
       throw new Error(
         `Found duplicate keys: ${result.map(({ key }) => key)} (${path})`,
+      );
+    }
+
+    // Verify that translation values do not have unbalanced curly braces
+    const unbalanced = findUnbalancedBraces(parsed);
+    if (unbalanced.length) {
+      throw new Error(
+        `Found unbalanced curly braces: ${unbalanced.join(', ')} (${path})`,
       );
     }
   });
