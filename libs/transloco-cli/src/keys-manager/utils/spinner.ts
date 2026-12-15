@@ -75,7 +75,25 @@ if (process.platform === 'linux') {
 const showCursor = '\u001B[?25h';
 /** The spinners that hid the cursor and haven't stopped, so haven't shown it again. */
 const hidingCursor = new Set<object>();
-let showsCursorWhenAborted = false;
+let abortListenersInstalled = false;
+let exitListener: (() => void) | undefined;
+const signalListeners = new Map<string, () => void>();
+
+function uninstallAbortListeners() {
+  if (!abortListenersInstalled) return;
+
+  abortListenersInstalled = false;
+
+  if (exitListener) {
+    process.off('exit', exitListener);
+    exitListener = undefined;
+  }
+
+  for (const [signal, listener] of signalListeners) {
+    process.off(signal, listener);
+  }
+  signalListeners.clear();
+}
 
 /**
  * A spinner hides the cursor and shows it when it stops. A process that ends
@@ -83,27 +101,34 @@ let showsCursorWhenAborted = false;
  * terminal without a cursor. The steps a spinner is shown for keep the process
  * busy without a pause, so a signal is only seen once the step is over: the
  * cursor is shown again and the signal takes its course, so the process ends
- * the way it would have without anyone listening.
+ * the way it would have without anyone listening. Listeners are removed once
+ * no active spinner remains so they do not interfere with host signal handling.
  */
-function showCursorWhenAborted() {
-  if (showsCursorWhenAborted) return;
+function installAbortListeners() {
+  if (abortListenersInstalled) return;
 
-  showsCursorWhenAborted = true;
+  abortListenersInstalled = true;
 
-  process.on('exit', () => {
+  exitListener = () => {
     if (hidingCursor.size) {
       stream.write(showCursor);
     }
-  });
+  };
+  process.on('exit', exitListener);
 
   for (const signal of signals) {
+    const listener = () => {
+      uninstallAbortListeners();
+      if (hidingCursor.size) {
+        stream.write(showCursor);
+        hidingCursor.clear();
+      }
+      process.kill(process.pid, signal);
+    };
+
     try {
-      process.once(signal, () => {
-        if (hidingCursor.size) {
-          stream.write(showCursor);
-        }
-        process.kill(process.pid, signal);
-      });
+      process.once(signal, listener);
+      signalListeners.set(signal, listener);
     } catch {
       // A signal this platform can't listen for
     }
@@ -121,7 +146,7 @@ export function startSpinner(text: string): Spinner {
   let spinner: ReturnType<typeof yoctoSpinner> | undefined;
 
   if (isInteractive()) {
-    showCursorWhenAborted();
+    installAbortListeners();
     // Its own handling of signals ends with the step, and a signal sent during
     // the step would be lost with it.
     spinner = yoctoSpinner({
@@ -142,6 +167,9 @@ export function startSpinner(text: string): Spinner {
       if (spinner?.isSpinning) {
         spinner.stop(line);
         hidingCursor.delete(spinner);
+        if (hidingCursor.size === 0) {
+          uninstallAbortListeners();
+        }
       } else {
         stream.write(`${line}\n`);
       }
