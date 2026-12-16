@@ -28,6 +28,7 @@ import {
   isElement,
   isInterpolation,
   isCall,
+  isLetDeclaration,
   isNgTemplateTag,
   isSupportedNode,
   isTemplate,
@@ -72,6 +73,12 @@ export function traverse(
       const { expressions } = (node.value as ASTWithSource)
         .ast as Interpolation;
       methodUsages = getMethodUsages(expressions, containers);
+    } else if (isLetDeclaration(node)) {
+      /*
+       * `@let` carries its own expression instead of nesting children, so it
+       * has to be read here - nothing below it recurses into the declaration.
+       */
+      methodUsages = getMethodUsages([node.value], containers);
     } else if (isSupportedNode(node, [isTemplate, isElement])) {
       if (isTranslocoTemplate(node)) {
         for (const metadata of resolveMetadata(node)) {
