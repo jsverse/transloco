@@ -1,0 +1,10 @@
+<ng-container *transloco="let t" [title]="t('on.container')">
+  <ng-container *transloco="let t">{{ t('nested.inner') }}</ng-container>
+  {{ t('nested.outer') }}
+</ng-container>
+<ng-template transloco let-t>
+  <span>{{ t('template.in') }}</span>
+</ng-template>
+@if (show) {
+<ng-container *transloco="let t">{{ t('block.in') }}</ng-container>
+{{ t('block.out') }} }

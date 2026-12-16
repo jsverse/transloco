@@ -8,6 +8,7 @@ import { testPipeExtraction } from './template-extraction/pipe/pipe-spec';
 import { testDirectiveExtraction } from './template-extraction/directive/directive-spec';
 import { testNgContainerExtraction } from './template-extraction/ng-container/ng-container-spec';
 import { testNgTemplateExtraction } from './template-extraction/ng-template/ng-template-spec';
+import { testOutOfContainerExtraction } from './template-extraction/out-of-container/out-of-container-spec';
 import { testControlFlowExtraction } from './template-extraction/control-flow/control-flow-spec';
 import { testBoundaryExtraction } from './template-extraction/boundary/boundary-spec';
 import { testPrefixExtraction } from './template-extraction/prefix/prefix-spec';
@@ -47,6 +48,8 @@ describe.each(formats)('buildTranslationFiles in %s', (fileFormat) => {
     testNgContainerExtraction(fileFormat);
 
     testNgTemplateExtraction(fileFormat);
+
+    testOutOfContainerExtraction(fileFormat);
 
     testControlFlowExtraction(fileFormat);
 
