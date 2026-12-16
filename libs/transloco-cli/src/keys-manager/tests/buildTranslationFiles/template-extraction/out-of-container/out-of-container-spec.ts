@@ -24,10 +24,13 @@ export function testOutOfContainerExtraction(fileFormat: Config['fileFormat']) {
 
     beforeEach(() => removeI18nFolder(type));
 
-    it('should extract only the calls that a container encloses', () => {
+    it(`GIVEN calls inside and outside the container that declares their function
+        WHEN keys are extracted
+        THEN only the calls a container encloses are extracted`, () => {
       const expected = {
         'in.interpolation': defaultValue,
         'in.attribute': defaultValue,
+        'in.let': defaultValue,
         'on.container': defaultValue,
         'nested.inner': defaultValue,
         'nested.outer': defaultValue,
@@ -39,14 +42,21 @@ export function testOutOfContainerExtraction(fileFormat: Config['fileFormat']) {
       assertTranslation({ type, expected, fileFormat });
     });
 
-    it('should not extract an interpolation or a bound attribute outside the container', () => {
+    it(`GIVEN an interpolation, a bound attribute and an @let outside the container
+        WHEN keys are extracted
+        THEN their keys are absent`, () => {
       buildTranslationFiles(config);
       const translation = getCurrentTranslation({
         path: nodePath.join(sourceRoot, type, 'i18n', `en.${fileFormat}`),
         fileFormat,
       });
 
-      for (const key of ['out.interpolation', 'out.attribute', 'block.out']) {
+      for (const key of [
+        'out.interpolation',
+        'out.attribute',
+        'out.let',
+        'block.out',
+      ]) {
         expect(translation).not.toHaveProperty([key]);
       }
     });
