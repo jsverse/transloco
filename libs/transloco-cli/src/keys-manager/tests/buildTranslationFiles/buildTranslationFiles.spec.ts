@@ -10,6 +10,7 @@ import { testNgContainerExtraction } from './template-extraction/ng-container/ng
 import { testNgTemplateExtraction } from './template-extraction/ng-template/ng-template-spec';
 import { testOutOfContainerExtraction } from './template-extraction/out-of-container/out-of-container-spec';
 import { testControlFlowExtraction } from './template-extraction/control-flow/control-flow-spec';
+import { testLetExtraction } from './template-extraction/let/let-spec';
 import { testBoundaryExtraction } from './template-extraction/boundary/boundary-spec';
 import { testPrefixExtraction } from './template-extraction/prefix/prefix-spec';
 import { testScopeExtraction } from './template-extraction/scope/scope-spec';
@@ -52,6 +53,8 @@ describe.each(formats)('buildTranslationFiles in %s', (fileFormat) => {
     testOutOfContainerExtraction(fileFormat);
 
     testControlFlowExtraction(fileFormat);
+
+    testLetExtraction(fileFormat);
 
     testBoundaryExtraction(fileFormat);
 
