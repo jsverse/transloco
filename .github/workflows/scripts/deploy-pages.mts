@@ -94,6 +94,31 @@ async function createDeployment(): Promise<Deployment> {
   }
 }
 
+/** A deployment left pending would block the next one. Returns what came of it. */
+async function cancel(id: string | number): Promise<string> {
+  try {
+    const response = await api(`${deploymentsUrl}/${id}/cancel`, {});
+    return response.ok
+      ? 'it was cancelled'
+      : `cancelling it failed: ${response.status} ${await response.text()}`;
+  } catch (error) {
+    return `cancelling it failed: ${error}`;
+  }
+}
+
+/** Cancelling the workflow run sends SIGINT, and SIGTERM a few seconds later. */
+function cancelWhenAborted(id: string | number): void {
+  let aborted = false;
+  const abort = async () => {
+    if (aborted) return;
+    aborted = true;
+    console.log(`::error::The run was aborted, ${await cancel(id)}`);
+    process.exit(1);
+  };
+  process.on('SIGINT', abort);
+  process.on('SIGTERM', abort);
+}
+
 async function waitUntilLive(id: string | number): Promise<void> {
   const deadline = Date.now() + TIMEOUT;
   let errors = 0;
@@ -118,9 +143,7 @@ async function waitUntilLive(id: string | number): Promise<void> {
     }
   }
 
-  // Left pending, it would block the next deployment
-  await api(`${deploymentsUrl}/${id}/cancel`, {}).catch(() => undefined);
-  throw new Error('The deployment did not finish, so it was cancelled');
+  throw new Error(`The deployment did not finish, ${await cancel(id)}`);
 }
 
 class DeploymentFailed extends Error {}
@@ -130,6 +153,7 @@ try {
   const id = deployment.id ?? deployment.status_url?.split('/').pop() ?? commit;
   console.log(`Created deployment ${id} from artifact ${artifactId}`);
 
+  cancelWhenAborted(id);
   await waitUntilLive(id);
 
   appendFileSync(

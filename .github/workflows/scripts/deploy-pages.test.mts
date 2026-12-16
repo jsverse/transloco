@@ -15,7 +15,11 @@ const created = {
 };
 
 /** Runs the script against a fake GitHub that gives these answers in turn, repeating the last. */
-async function deploy(creates: object[], statuses: object[]) {
+async function deploy(
+  creates: object[],
+  statuses: object[],
+  { cancelStatus = 200, abort = false } = {},
+) {
   const calls: { method?: string; url?: string; body: string }[] = [];
   const next = (answers: object[]) =>
     (answers.length > 1 ? answers.shift() : answers[0]) as {
@@ -30,7 +34,7 @@ async function deploy(creates: object[], statuses: object[]) {
       req.url === '/oidc'
         ? { body: { value: 'oidc-token' } }
         : req.url?.endsWith('/cancel')
-          ? { body: {} }
+          ? { status: cancelStatus, body: {} }
           : next(req.method === 'POST' ? creates : statuses);
     res.writeHead(answer.status ?? 200).end(JSON.stringify(answer.body));
   });
@@ -56,7 +60,10 @@ async function deploy(creates: object[], statuses: object[]) {
       },
     });
     let log = '';
-    child.stdout.on('data', (chunk) => (log += chunk));
+    child.stdout.on('data', (chunk) => {
+      log += chunk;
+      if (abort && log.includes('Status:')) child.kill('SIGINT');
+    });
     const code = await new Promise((done) => child.on('close', done));
     return { code, log, calls, output: readFileSync(output, 'utf8') };
   } finally {
@@ -130,8 +137,37 @@ test(`GIVEN Pages reports that the deployment failed
 test(`GIVEN the status can't be read
     WHEN the script gives up
     THEN it cancels the deployment and fails`, async () => {
-  const { code, calls } = await deploy([created], [{ status: 500, body: {} }]);
+  const { code, calls, log } = await deploy(
+    [created],
+    [{ status: 500, body: {} }],
+  );
 
   assert.equal(code, 1);
+  assert.match(log, /::error::.*it was cancelled/);
   assert.equal(calls.at(-1)?.url, '/repos/o/r/pages/deployments/dep/cancel');
+});
+
+test(`GIVEN a deployment that can't be cancelled
+    WHEN the script gives up
+    THEN it says so`, async () => {
+  const { code, log } = await deploy([created], [{ status: 500, body: {} }], {
+    cancelStatus: 503,
+  });
+
+  assert.equal(code, 1);
+  assert.match(log, /::error::.*cancelling it failed: 503/);
+});
+
+test(`GIVEN a pending deployment
+    WHEN the workflow run is cancelled
+    THEN the deployment is cancelled once and the script fails`, async () => {
+  const { code, log, calls } = await deploy(
+    [created],
+    [{ body: { status: 'syncing_files' } }],
+    { abort: true },
+  );
+
+  assert.equal(code, 1);
+  assert.match(log, /::error::The run was aborted, it was cancelled/);
+  assert.equal(calls.filter(({ url }) => url?.endsWith('/cancel')).length, 1);
 });
