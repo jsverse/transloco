@@ -1,4 +1,6 @@
-import { describe, beforeEach, it } from 'vitest';
+import nodePath from 'node:path';
+
+import { describe, beforeEach, expect, it } from 'vitest';
 
 import {
   assertPartialTranslation,
@@ -13,6 +15,7 @@ import {
   paramsTestConfig,
   resolveValueWithParams,
 } from '../../../spec-utils';
+import { getCurrentTranslation } from '../../../../keys-builder/utils/get-current-translation';
 import { Config } from '../../../../types';
 
 mockResolveProjectBasePath(sourceRoot);
@@ -82,6 +85,12 @@ export function testLetExtraction(fileFormat: Config['fileFormat']) {
         expected: { '11': defaultValue },
         fileFormat,
       });
+      expect(
+        getCurrentTranslation({
+          path: nodePath.join(sourceRoot, type, 'i18n', `en.${fileFormat}`),
+          fileFormat,
+        }),
+      ).not.toHaveProperty(['10']);
     });
 
     it(`GIVEN nested transloco containers with an @let in each of them

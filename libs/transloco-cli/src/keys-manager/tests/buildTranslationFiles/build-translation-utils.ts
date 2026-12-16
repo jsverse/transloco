@@ -17,6 +17,7 @@ export type TranslationTestCase =
   | 'template-extraction/directive'
   | 'template-extraction/ng-container'
   | 'template-extraction/ng-template'
+  | 'template-extraction/out-of-container'
   | 'template-extraction/control-flow'
   | 'template-extraction/boundary'
   | 'template-extraction/let'

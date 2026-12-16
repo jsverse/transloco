@@ -17,8 +17,5 @@
   "exitCode": 0,
   "fixtures": {
     "src": "buildTranslationFiles/template-extraction/let/src"
-  },
-  "requires": {
-    "@angular/compiler": "21.1.0"
   }
 }

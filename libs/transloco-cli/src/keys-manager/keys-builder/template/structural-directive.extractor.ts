@@ -133,16 +133,25 @@ function getMethodUsages(expressions: AST[], containers: ContainerMetaData[]) {
   return expressions
     .flatMap(unwrapMethodCalls)
     .filter((exp) => isTranslocoMethod(exp, containerNames))
-    .map((exp) => {
+    .flatMap((exp) => {
+      const container = resolveContainer(exp, containers);
+
+      // A call that no container encloses is not a transloco call (it is a component member or another template variable).
+      if (!container) {
+        return [];
+      }
+
       const [keyNode, paramsNode] = exp.args;
 
-      return {
-        keyNode,
-        params: isLiteralMap(paramsNode)
-          ? resolveKeysFromLiteralMap(paramsNode)
-          : [],
-        ...resolveContainer(exp, containers),
-      };
+      return [
+        {
+          keyNode,
+          params: isLiteralMap(paramsNode)
+            ? resolveKeysFromLiteralMap(paramsNode)
+            : [],
+          ...container,
+        },
+      ];
     });
 }
 

@@ -1,8 +1,11 @@
 <ng-container *transloco="let t">
-  @let direct = t('1'); @let ternary = condition ? t('2') : t('3'); @let plain =
-  t('4');
-  <span>{{ direct }}</span>
-  <span>{{ t('5') }}</span>
+  @let direct = t('1');
+  <p>{{ direct }}</p>
+  @let ternary = condition ? t('2') : t('3');
+  <p>{{ ternary }}</p>
+  @let plain = t('4');
+  <p>{{ plain }}</p>
+  <p>{{ t('5') }}</p>
 </ng-container>
 
 <ng-template transloco let-t translocoRead="ns">
@@ -21,14 +24,18 @@
 </ng-container>
 
 <ng-container *transloco="let t">
-  @let notATranslocoCall = helper('10'); @let fromPipe = '11' | transloco;
-  <span>{{ notATranslocoCall }}</span>
+  @let notATranslocoCall = helper('10');
+  <p>{{ notATranslocoCall }}</p>
+  @let fromPipe = '11' | transloco;
+  <p>{{ fromPipe }}</p>
 </ng-container>
 
 <div *transloco="let outer">
   @let fromOuter = outer('12');
   <div *transloco="let inner">
-    @let fromInner = inner('13'); @let withOuterAlias = outer('14');
-    <span>{{ fromInner }}</span>
+    @let fromInner = inner('13');
+    <p>{{ fromInner }}</p>
+    @let withOuterAlias = outer('14');
+    <p>{{ withOuterAlias }}</p>
   </div>
 </div>
