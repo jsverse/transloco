@@ -19,6 +19,7 @@ export type TranslationTestCase =
   | 'template-extraction/ng-template'
   | 'template-extraction/control-flow'
   | 'template-extraction/boundary'
+  | 'template-extraction/let'
   | 'template-extraction/prefix'
   | 'template-extraction/scope'
   | 'ts-extraction/service'
