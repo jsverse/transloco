@@ -1,0 +1,137 @@
+/** Run with `node --test .github/workflows/scripts/deploy-pages.test.mts`. */
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+const script = join(import.meta.dirname, 'deploy-pages.mts');
+const created = {
+  status: 200,
+  body: { id: 'dep', page_url: 'https://pages.test/' },
+};
+
+/** Runs the script against a fake GitHub that gives these answers in turn, repeating the last. */
+async function deploy(creates: object[], statuses: object[]) {
+  const calls: { method?: string; url?: string; body: string }[] = [];
+  const next = (answers: object[]) =>
+    (answers.length > 1 ? answers.shift() : answers[0]) as {
+      status?: number;
+      body: object;
+    };
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    calls.push({ method: req.method, url: req.url, body });
+    const answer =
+      req.url === '/oidc'
+        ? { body: { value: 'oidc-token' } }
+        : req.url?.endsWith('/cancel')
+          ? { body: {} }
+          : next(req.method === 'POST' ? creates : statuses);
+    res.writeHead(answer.status ?? 200).end(JSON.stringify(answer.body));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const dir = mkdtempSync(join(tmpdir(), 'deploy-pages-'));
+  const output = join(dir, 'output');
+  writeFileSync(output, '');
+
+  try {
+    const child = spawn(process.execPath, [script], {
+      env: {
+        ...process.env,
+        ARTIFACT_ID: '42',
+        GITHUB_SHA: 'abc',
+        GITHUB_TOKEN: 'token',
+        GITHUB_API_URL: origin,
+        GITHUB_REPOSITORY: 'o/r',
+        GITHUB_OUTPUT: output,
+        ACTIONS_ID_TOKEN_REQUEST_URL: `${origin}/oidc`,
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
+        POLL_INTERVAL_MS: '1',
+      },
+    });
+    let log = '';
+    child.stdout.on('data', (chunk) => (log += chunk));
+    const code = await new Promise((done) => child.on('close', done));
+    return { code, log, calls, output: readFileSync(output, 'utf8') };
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true });
+  }
+}
+
+test(`GIVEN an uploaded artifact
+    WHEN it is deployed
+    THEN its ID is sent, nothing is looked up, and the page URL is output`, async () => {
+  const { code, calls, output } = await deploy(
+    [created],
+    [{ body: { status: 'syncing_files' } }, { body: { status: 'succeed' } }],
+  );
+
+  assert.equal(code, 0);
+  assert.equal(output, 'page_url=https://pages.test/\n');
+  assert.deepEqual(
+    calls.map(({ method, url }) => `${method} ${url}`),
+    [
+      'GET /oidc',
+      'POST /repos/o/r/pages/deployments',
+      'GET /repos/o/r/pages/deployments/dep',
+      'GET /repos/o/r/pages/deployments/dep',
+    ],
+  );
+  assert.deepEqual(JSON.parse(calls[1].body), {
+    artifact_id: 42,
+    pages_build_version: 'abc',
+    oidc_token: 'oidc-token',
+  });
+});
+
+test(`GIVEN GitHub errors once on create and once on status
+    WHEN the artifact is deployed
+    THEN it tries again and succeeds`, async () => {
+  const { code } = await deploy(
+    [{ status: 500, body: {} }, created],
+    [{ status: 502, body: {} }, { body: { status: 'succeed' } }],
+  );
+
+  assert.equal(code, 0);
+});
+
+test(`GIVEN GitHub keeps refusing the deployment
+    WHEN the artifact is deployed
+    THEN it fails with GitHub's answer`, async () => {
+  const { code, log } = await deploy(
+    [{ status: 400, body: { message: 'bad artifact' } }],
+    [],
+  );
+
+  assert.equal(code, 1);
+  assert.match(log, /::error::.*400.*bad artifact/);
+});
+
+test(`GIVEN Pages reports that the deployment failed
+    WHEN its status is read
+    THEN the script fails and outputs no URL`, async () => {
+  const { code, log, output } = await deploy(
+    [created],
+    [{ body: { status: 'deployment_failed' } }],
+  );
+
+  assert.equal(code, 1);
+  assert.match(log, /::error::GitHub Pages reported deployment_failed/);
+  assert.equal(output, '');
+});
+
+test(`GIVEN the status can't be read
+    WHEN the script gives up
+    THEN it cancels the deployment and fails`, async () => {
+  const { code, calls } = await deploy([created], [{ status: 500, body: {} }]);
+
+  assert.equal(code, 1);
+  assert.equal(calls.at(-1)?.url, '/repos/o/r/pages/deployments/dep/cancel');
+});

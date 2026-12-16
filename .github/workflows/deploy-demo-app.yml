@@ -42,6 +42,7 @@ jobs:
         run: ORIGIN='https://jsverse.github.io/transloco/' pnpm build:playground
 
       - name: Upload artifact
+        id: artifact
         uses: actions/upload-pages-artifact@v5
         with:
           # Upload entire repository
@@ -49,4 +50,9 @@ jobs:
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        # Not actions/deploy-pages: it looks the artifact up by name and fails
+        # when the list lags behind the upload (actions/deploy-pages#451)
+        run: node .github/workflows/scripts/deploy-pages.mts
+        env:
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact_id }}
+          GITHUB_TOKEN: ${{ github.token }}
