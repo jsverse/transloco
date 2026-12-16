@@ -1,7 +1,6 @@
 <ng-container *transloco="let t">
-  @let direct = t('1');
-  @let ternary = condition ? t('2') : t('3');
-  @let plain = t('4');
+  @let direct = t('1'); @let ternary = condition ? t('2') : t('3'); @let plain =
+  t('4');
   <span>{{ direct }}</span>
   <span>{{ t('5') }}</span>
 </ng-container>
@@ -12,30 +11,24 @@
 </ng-template>
 
 <ng-container *transloco="let t">
-  @if (condition) {
-  @let inIf = t('7');
+  @if (condition) { @let inIf = t('7');
   <span>{{ inIf }}</span>
-  } @else {
-  @let inElse = t('8');
+  } @else { @let inElse = t('8');
   <span>{{ inElse }}</span>
-  }
-  @for (item of items; track item.id) {
-  @let inFor = t('9');
+  } @for (item of items; track item.id) { @let inFor = t('9');
   <span>{{ inFor }}</span>
   }
 </ng-container>
 
 <ng-container *transloco="let t">
-  @let notATranslocoCall = helper('10');
-  @let fromPipe = '11' | transloco;
+  @let notATranslocoCall = helper('10'); @let fromPipe = '11' | transloco;
   <span>{{ notATranslocoCall }}</span>
 </ng-container>
 
 <div *transloco="let outer">
   @let fromOuter = outer('12');
   <div *transloco="let inner">
-    @let fromInner = inner('13');
-    @let withOuterAlias = outer('14');
+    @let fromInner = inner('13'); @let withOuterAlias = outer('14');
     <span>{{ fromInner }}</span>
   </div>
 </div>
