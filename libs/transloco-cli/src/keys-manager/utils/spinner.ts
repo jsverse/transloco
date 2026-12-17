@@ -51,7 +51,7 @@ function isInteractive() {
 
 // The signals that end a process, the ones `signal-exit` handles. A platform
 // that doesn't know one of them has no signal of that name to send.
-const signals = ['SIGHUP', 'SIGINT', 'SIGTERM'];
+const signals: NodeJS.Signals[] = ['SIGHUP', 'SIGINT', 'SIGTERM'];
 
 if (process.platform !== 'win32') {
   signals.push(
