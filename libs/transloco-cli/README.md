@@ -33,7 +33,7 @@ Asking for the help is the one thing that comes before all of it. A help request
 | ------------------------------- | ------------------------------------------------------------------------------------ |
 | `transloco extract`             | Extracts the translation keys of the sources into the translation files.             |
 | `transloco find`                | Reports the keys missing from the translation files and the extra ones in them.      |
-| `transloco validate <files...>` | Checks JSON and duplicate keys; optionally checks braces with `--check-braces`.       |
+| `transloco validate <files...>` | Checks JSON and duplicate keys; optionally checks braces with `--check-braces`.      |
 | `transloco optimize [dist]`     | Flattens and minifies the built translation files, dropping the translator comments. |
 | `transloco scoped-libs`         | Copies the translation files of scoped libraries into the application.               |
 | `transloco join`                | Joins the translation files of all scopes into one file per language.                |
