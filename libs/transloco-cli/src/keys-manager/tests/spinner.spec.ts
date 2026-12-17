@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const yocto = vi.hoisted(() => {
@@ -117,12 +119,14 @@ describe('startSpinner', () => {
         WHEN a step starts
         THEN no signal and no exit is listened for, an interruption ends the process right away`, async () => {
       const once = vi.spyOn(process, 'once');
+      const prepend = vi.spyOn(process, 'prependOnceListener');
       const on = vi.spyOn(process, 'on');
       const startSpinner = await load();
 
       startSpinner('Extracting');
 
       expect(once).not.toHaveBeenCalled();
+      expect(prepend).not.toHaveBeenCalled();
       expect(on).not.toHaveBeenCalled();
     });
 
@@ -402,16 +406,20 @@ describe('startSpinner', () => {
     it(`GIVEN a signal the process can't listen for
         WHEN a step starts
         THEN the other signals are still listened for and nothing throws`, async () => {
-      const once = process.once.bind(process);
-      vi.spyOn(process, 'once').mockImplementation(((event, listener) => {
+      const once = process.prependOnceListener.bind(process);
+      vi.spyOn(process, 'prependOnceListener').mockImplementation(((
+        event,
+        listener,
+      ) => {
         if (event === 'SIGHUP') throw new Error('uv_signal_start EINVAL');
 
         return once(event, listener);
-      }) as typeof process.once);
+      }) as typeof process.prependOnceListener);
       const startSpinner = await load();
 
       expect(() => startSpinner('Extracting')).not.toThrow();
 
+      expect(added('SIGHUP')).toHaveLength(0);
       expect(added('SIGINT')).toHaveLength(1);
       expect(added('SIGTERM')).toHaveLength(1);
       expect(yocto.spinner.start).toHaveBeenCalledTimes(1);
@@ -496,87 +504,68 @@ describe('startSpinner', () => {
     );
 
     it(`GIVEN a step that succeeded
-        WHEN it finishes
-        THEN all exit and signal listeners are removed so host handlers are not interrupted`, async () => {
-      const startSpinner = await load();
-      startSpinner('Extracting').succeed('Extracted');
-
-      expect(added('exit')).toHaveLength(0);
-      for (const signal of handled.linux) {
-        expect(added(signal), signal).toHaveLength(0);
-      }
-      expect(written).toEqual([]);
-    });
-
-    it(`GIVEN two concurrent spinners
-        WHEN only the first succeeds and then the second succeeds
-        THEN abort listeners stay active until the last spinner finishes`, async () => {
-      const makeSpinner = () => {
-        const instance = {
-          isSpinning: false,
-          start: vi.fn(() => {
-            instance.isSpinning = true;
-            return instance;
-          }),
-          stop: vi.fn(() => {
-            instance.isSpinning = false;
-            return instance;
-          }),
-        };
-        return instance;
-      };
-      yocto.create.mockImplementationOnce(makeSpinner);
-      yocto.create.mockImplementationOnce(makeSpinner);
-
-      const startSpinner = await load();
-      const first = startSpinner('Extracting');
-      const second = startSpinner('Checking');
-
-      first.succeed('Extracted');
-      expect(added('exit')).toHaveLength(1);
-      expect(added('SIGINT')).toHaveLength(1);
-
-      second.succeed('Checked');
-      expect(added('exit')).toHaveLength(0);
-      expect(added('SIGINT')).toHaveLength(0);
-      expect(added('SIGTERM')).toHaveLength(0);
-    });
-
-    it(`GIVEN a host SIGINT handler registered before a spinner completes
-        WHEN the spinner succeeds and SIGINT is emitted
-        THEN only the host handler runs and the spinner does not re-kill the process`, async () => {
+        WHEN the process receives a signal
+        THEN the signal is sent on and nothing is written`, async () => {
       const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
-      const hostHandler = vi.fn();
-      process.once('SIGINT', hostHandler);
-      const beforeSpinner = added('SIGINT');
-      try {
-        const startSpinner = await load();
-        startSpinner('Extracting').succeed('Extracted');
-
-        expect(added('SIGINT')).toEqual(beforeSpinner);
-
-        process.emit('SIGINT');
-        expect(hostHandler).toHaveBeenCalledTimes(1);
-        expect(kill).not.toHaveBeenCalled();
-        expect(written).toEqual([]);
-      } finally {
-        process.removeListener('SIGINT', hostHandler);
-      }
-    });
-
-    it(`GIVEN a completed spinner whose listeners were removed
-        WHEN another spinner starts later
-        THEN exactly one exit listener and one listener per signal are re-installed`, async () => {
-      setPlatform('linux');
       const startSpinner = await load();
       startSpinner('Extracting').succeed('Extracted');
-      expect(added('SIGINT')).toHaveLength(0);
 
-      startSpinner('Checking');
-      expect(added('exit')).toHaveLength(1);
-      for (const signal of handled.linux) {
-        expect(added(signal), signal).toHaveLength(1);
+      added('SIGTERM')[0]();
+
+      expect(written).toEqual([]);
+      expect(kill).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+    });
+
+    describe.skipIf(platform === 'win32')('real process signals', () => {
+      function interrupt(signal: NodeJS.Signals, host: boolean) {
+        const url = new URL('../utils/spinner.ts', import.meta.url).href;
+        // Queue a real signal on the same synchronous stack as succeed().
+        // Keep the event loop alive so a lost signal yields a normal exit.
+        const script = `
+          import { startSpinner } from ${JSON.stringify(url)};
+          Object.defineProperty(process.stderr, 'isTTY', { value: true });
+          process.stderr.cursorTo = process.stderr.clearLine = process.stderr.moveCursor = () => true;
+          delete process.env.CI;
+          process.env.TERM = 'xterm';
+          const signal = ${JSON.stringify(signal)};
+          if (${host}) {
+            process.once(signal, () => {
+              setTimeout(() => console.log('cleaned up'), 20);
+            });
+          }
+          const step = startSpinner('Extracting');
+          process.kill(process.pid, signal);
+          step.succeed('Extracted');
+          setTimeout(() => {}, 150);
+        `;
+
+        return spawnSync(
+          process.execPath,
+          ['--input-type=module', '-e', script],
+          {
+            encoding: 'utf8',
+            timeout: 5000,
+            killSignal: 'SIGKILL',
+          },
+        );
       }
+
+      it.each(['SIGINT', 'SIGTERM'] as const)(
+        'forwards %s received during a synchronous step',
+        (signal) => {
+          const child = interrupt(signal, false);
+          expect(child.error).toBeUndefined();
+          expect(child.stderr).toContain('Extracted');
+          expect(child.signal).toBe(signal);
+        },
+      );
+
+      it('lets an earlier process.once handler complete asynchronous cleanup', () => {
+        const child = interrupt('SIGINT', true);
+        expect(child.error).toBeUndefined();
+        expect(child.status).toBe(0);
+        expect(child.stdout.trim()).toBe('cleaned up');
+      });
     });
   });
 });
