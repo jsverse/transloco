@@ -374,15 +374,52 @@ describe('createProgram', () => {
   });
 
   describe('validate', () => {
+    it('enables brace checks only when requested', async () => {
+      await setup().run('validate', '--check-braces', 'en.json');
+
+      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+        ['en.json'],
+        true,
+      );
+    });
+
+    it.each([
+      {
+        args: ['--check-braces', '--check-braces', 'en.json'],
+        files: ['en.json'],
+        checkBraces: true,
+      },
+      {
+        args: ['en.json', '--check-braces', 'true', 'false'],
+        files: ['en.json', 'true', 'false'],
+        checkBraces: true,
+      },
+      {
+        args: ['en.json', '--', '--check-braces'],
+        files: ['en.json', '--check-braces'],
+        checkBraces: false,
+      },
+    ])(
+      'passes only the intended files and flag for $args',
+      async ({ args, files, checkBraces }) => {
+        await setup().run('validate', ...args);
+
+        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+          files,
+          checkBraces,
+        );
+      },
+    );
+
     it(`GIVEN several translation files
         WHEN the program runs
         THEN the runner gets all of them`, async () => {
       await setup().run('validate', 'i18n/en.json', 'i18n/es.json');
 
-      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith([
-        'i18n/en.json',
-        'i18n/es.json',
-      ]);
+      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+        ['i18n/en.json', 'i18n/es.json'],
+        false,
+      );
     });
 
     it(`GIVEN a runner that fails
@@ -1963,7 +2000,10 @@ describe('createProgram', () => {
       async ({ args, files }) => {
         await setup().run(...args);
 
-        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(files);
+        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+          files,
+          false,
+        );
       },
     );
   });
@@ -2701,11 +2741,10 @@ describe('createProgram', () => {
 
       await run('validate', 'en.json', '--', '-h', '--help');
 
-      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith([
-        'en.json',
-        '-h',
-        '--help',
-      ]);
+      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+        ['en.json', '-h', '--help'],
+        false,
+      );
       expect(output.stdout).toBe('');
     });
 
@@ -3010,7 +3049,7 @@ describe('createProgram', () => {
         'Usage: transloco [options] [command]',
         'extract [options]',
         'find [options]',
-        'validate <files...>',
+        'validate [options] <files...>',
         'optimize [options] [dist]',
         'scoped-libs [options]',
         'join [options]',

@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 
 import { CliError } from '../errors';
-import validator from '../validator/transloco-validator';
+import { validateFiles } from '../validator/transloco-validator';
 
 /** Validates every file, so that a single run reports all the invalid ones. */
-export function runValidate(translationFilePaths: string[]) {
+export function runValidate(
+  translationFilePaths: string[],
+  checkBraces = false,
+) {
   const problems: string[] = [];
 
   for (const path of translationFilePaths) {
@@ -16,7 +19,7 @@ export function runValidate(translationFilePaths: string[]) {
     }
 
     try {
-      validator([path]);
+      validateFiles([path], checkBraces);
     } catch (error) {
       problems.push(describeProblem(error, path));
     }
