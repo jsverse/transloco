@@ -51,7 +51,7 @@ function isInteractive() {
 
 // The signals that end a process, the ones `signal-exit` handles. A platform
 // that doesn't know one of them has no signal of that name to send.
-const signals = ['SIGHUP', 'SIGINT', 'SIGTERM'];
+const signals: NodeJS.Signals[] = ['SIGHUP', 'SIGINT', 'SIGTERM'];
 
 if (process.platform !== 'win32') {
   signals.push(
@@ -98,11 +98,15 @@ function showCursorWhenAborted() {
 
   for (const signal of signals) {
     try {
-      process.once(signal, () => {
+      process.prependOnceListener(signal, () => {
         if (hidingCursor.size) {
           stream.write(showCursor);
         }
-        process.kill(process.pid, signal);
+        // Run before a host's once handler removes itself. If present,
+        // the host decides how to finish its cleanup and exit.
+        if (process.listenerCount(signal) === 0) {
+          process.kill(process.pid, signal);
+        }
       });
     } catch {
       // A signal this platform can't listen for
