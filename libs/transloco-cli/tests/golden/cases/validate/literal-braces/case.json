@@ -1,0 +1,12 @@
+{
+  "description": "GIVEN literal braces and a translator comment WHEN validating without flags THEN the file passes",
+  "args": [
+    "validate",
+    "fr.json"
+  ],
+  "exitCode": 0,
+  "snapshot": [
+    "stdout",
+    "stderr"
+  ]
+}

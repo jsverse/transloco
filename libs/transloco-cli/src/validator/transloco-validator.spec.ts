@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
-import validator from './transloco-validator';
+import validator, { validateFiles } from './transloco-validator';
 
 const BOM = '\uFEFF';
 
@@ -57,6 +57,34 @@ describe('transloco-validator', () => {
     expect(() => validator([file])).toThrow();
   });
 
+  it('allows literal braces by default, including with custom markers', () => {
+    const file = write(
+      'en.json',
+      JSON.stringify({
+        block: 'Use { to open a block',
+        face: 'Sad face :{',
+        custom: 'Use { with <<<name>>>',
+      }),
+    );
+
+    expect(() => validator([file])).not.toThrow();
+    expect(() => validateFiles([file], true)).toThrow(/block, face, custom/);
+  });
+
+  it('ignores translator comments but checks interpolation after an apostrophe', () => {
+    const file = write(
+      'fr.json',
+      JSON.stringify({
+        nested: { 'k.comment': 'Use } carefully', k: "l'{{ name }}" },
+        broken: "l'{{ a } et l'ami",
+      }),
+    );
+
+    expect(() => validateFiles([file], true)).toThrow(
+      `Found unbalanced curly braces: broken (${file})`,
+    );
+  });
+
   it(`GIVEN a translation with a missing opening curly brace
       WHEN it is validated
       THEN it throws naming the key and the file`, () => {
@@ -70,7 +98,7 @@ describe('transloco-validator', () => {
       }),
     );
 
-    expect(() => validator([file])).toThrow(
+    expect(() => validateFiles([file], true)).toThrow(
       `Found unbalanced curly braces: manage-space-form.default-title-for-slot (${file})`,
     );
   });
@@ -81,10 +109,10 @@ describe('transloco-validator', () => {
     const unclosed = write('unclosed.json', '{"greeting": "Hello {{ name }"}');
     const reversed = write('reversed.json', '{"swap": "}} {{"}');
 
-    expect(() => validator([unclosed])).toThrow(
+    expect(() => validateFiles([unclosed], true)).toThrow(
       `Found unbalanced curly braces: greeting (${unclosed})`,
     );
-    expect(() => validator([reversed])).toThrow(
+    expect(() => validateFiles([reversed], true)).toThrow(
       `Found unbalanced curly braces: swap (${reversed})`,
     );
   });
@@ -94,7 +122,7 @@ describe('transloco-validator', () => {
       THEN it throws`, () => {
     const file = write('en.json', '{"message": "Say \'{name"}');
 
-    expect(() => validator([file])).toThrow(
+    expect(() => validateFiles([file], true)).toThrow(
       `Found unbalanced curly braces: message (${file})`,
     );
   });
@@ -110,7 +138,7 @@ describe('transloco-validator', () => {
       }),
     );
 
-    expect(() => validator([file])).toThrow(
+    expect(() => validateFiles([file], true)).toThrow(
       `Found unbalanced curly braces: items[1], nested.other (${file})`,
     );
   });
@@ -129,7 +157,7 @@ describe('transloco-validator', () => {
       }),
     );
 
-    expect(() => validator([file])).toThrow(
+    expect(() => validateFiles([file], true)).toThrow(
       `Found unbalanced curly braces: ["a.b"], a.b, ["list[1]"], list[1], [""] (${file})`,
     );
   });
@@ -153,6 +181,6 @@ describe('transloco-validator', () => {
       }),
     );
 
-    expect(() => validator([file])).not.toThrow();
+    expect(() => validateFiles([file], true)).not.toThrow();
   });
 });

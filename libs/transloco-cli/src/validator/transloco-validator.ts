@@ -19,6 +19,10 @@ function hasUnbalancedBraces(text: string): boolean {
         i++;
         continue;
       }
+      // An apostrophe before interpolation (l'{{ name }}) is ordinary text.
+      if (next === '{' && text[i + 2] === '{') {
+        continue;
+      }
       if (next === '{' || next === '}' || (depth > 0 && next === '#')) {
         let j = i + 2;
         let closed = false;
@@ -94,6 +98,9 @@ function findUnbalancedBraces(
 
   if (value !== null && typeof value === 'object') {
     for (const [key, nested] of Object.entries(value)) {
+      if (key.endsWith('.comment')) {
+        continue;
+      }
       findUnbalancedBraces(nested, [...segments, key], out);
     }
   }
@@ -102,6 +109,13 @@ function findUnbalancedBraces(
 }
 
 export default function (translationFilePaths: string[]) {
+  validateFiles(translationFilePaths);
+}
+
+export function validateFiles(
+  translationFilePaths: string[],
+  checkBraces = false,
+) {
   translationFilePaths.forEach((path) => {
     // Strip a leading BOM - some editors add one and it breaks JSON.parse.
     const translation = fs.readFileSync(path, 'utf-8').replace(/^\uFEFF/, '');
@@ -117,7 +131,8 @@ export default function (translationFilePaths: string[]) {
       );
     }
 
-    // Verify that translation values do not have unbalanced curly braces
+    if (!checkBraces) return;
+
     const unbalanced = findUnbalancedBraces(parsed);
     if (unbalanced.length) {
       throw new Error(

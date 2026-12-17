@@ -33,7 +33,7 @@ Asking for the help is the one thing that comes before all of it. A help request
 | ------------------------------- | ------------------------------------------------------------------------------------ |
 | `transloco extract`             | Extracts the translation keys of the sources into the translation files.             |
 | `transloco find`                | Reports the keys missing from the translation files and the extra ones in them.      |
-| `transloco validate <files...>` | Verifies the translation files are valid JSON without duplicate keys.                |
+| `transloco validate <files...>` | Checks JSON and duplicate keys; optionally checks braces with `--check-braces`.       |
 | `transloco optimize [dist]`     | Flattens and minifies the built translation files, dropping the translator comments. |
 | `transloco scoped-libs`         | Copies the translation files of scoped libraries into the application.               |
 | `transloco join`                | Joins the translation files of all scopes into one file per language.                |
@@ -97,6 +97,12 @@ transloco validate src/assets/i18n/en.json src/assets/i18n/es.json
 ```
 
 Prints one line per invalid file and exits with `1` when there is any. A path that does not exist or is a folder is reported on its line like an invalid file, and the other files are still checked.
+
+Add `--check-braces` to report unbalanced curly braces in translation strings by key and file. This check skips keys ending in `.comment` and is off by default because braces can be literal text. It checks balance, not the full ICU grammar.
+
+```bash
+transloco validate --check-braces src/assets/i18n/en.json
+```
 
 ### optimize
 
