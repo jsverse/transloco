@@ -383,6 +383,34 @@ describe('createProgram', () => {
       );
     });
 
+    it.each([
+      {
+        args: ['--check-braces', '--check-braces', 'en.json'],
+        files: ['en.json'],
+        checkBraces: true,
+      },
+      {
+        args: ['en.json', '--check-braces', 'true', 'false'],
+        files: ['en.json', 'true', 'false'],
+        checkBraces: true,
+      },
+      {
+        args: ['en.json', '--', '--check-braces'],
+        files: ['en.json', '--check-braces'],
+        checkBraces: false,
+      },
+    ])(
+      'passes only the intended files and flag for $args',
+      async ({ args, files, checkBraces }) => {
+        await setup().run('validate', ...args);
+
+        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+          files,
+          checkBraces,
+        );
+      },
+    );
+
     it(`GIVEN several translation files
         WHEN the program runs
         THEN the runner gets all of them`, async () => {
