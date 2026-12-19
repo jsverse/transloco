@@ -44,7 +44,7 @@ describe('runValidatorBin', () => {
   it(`GIVEN valid translation files
       WHEN the bin validates them
       THEN nothing is written and the process is left to end with code 0`, () => {
-    const files = [write('en.json', '{"a": "1"}'), write('es.json', '{}')];
+    const files = [write('en.json', '{"a": "Use {"}'), write('es.json', '{}')];
 
     runValidatorBin(files);
 
