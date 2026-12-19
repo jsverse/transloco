@@ -225,3 +225,16 @@ test(`GIVEN no ID token can be had
   assert.equal(code, 1);
   assert.deepEqual([...new Set(calls.map(({ url }) => url))], ['/oidc']);
 });
+
+test(`GIVEN no deployment was asked for yet
+    WHEN the workflow run is cancelled
+    THEN nothing is cancelled`, async () => {
+  const { code, log, calls } = await deploy([created], [], {
+    oidcStatus: 500,
+    abort: 'retrying',
+  });
+
+  assert.equal(code, 1);
+  assert.match(log, /aborted before a deployment was asked for/);
+  assert.deepEqual([...new Set(calls.map(({ url }) => url))], ['/oidc']);
+});

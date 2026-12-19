@@ -73,6 +73,8 @@ async function idToken(): Promise<string> {
 
 /** Whether GitHub may have created the deployment although the request failed. */
 let createdUnseen = false;
+/** Whether GitHub was asked for a deployment at all, so that there may be one to cancel. */
+let requested = false;
 
 async function createDeployment(): Promise<Deployment> {
   for (let attempt = 1; ; attempt++) {
@@ -81,7 +83,7 @@ async function createDeployment(): Promise<Deployment> {
     let sent = false;
     try {
       const oidcToken = await idToken();
-      sent = true;
+      sent = requested = true;
       const response = await api(deploymentsUrl, {
         artifact_id: artifactId,
         pages_build_version: commit,
@@ -126,7 +128,11 @@ function cancelWhenAborted(): void {
   const abort = async () => {
     if (aborted) return;
     aborted = true;
-    console.log(`::error::The run was aborted, ${await cancel(deploymentId)}`);
+    console.log(
+      requested
+        ? `::error::The run was aborted, ${await cancel(deploymentId)}`
+        : '::error::The run was aborted before a deployment was asked for',
+    );
     process.exit(1);
   };
   process.on('SIGINT', abort);
