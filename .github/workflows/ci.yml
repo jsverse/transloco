@@ -186,6 +186,23 @@ jobs:
       - name: Run actionlint
         run: actionlint -color
 
+  # The scripts the workflows run have tests of their own, outside any Nx project
+  workflow-scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/step-setup
+
+      - name: Test the workflow scripts
+        run: node --test .github/workflows/scripts/*.test.mts
+
   # Single required status check. Branch protection should require only this
   # job; the matrix targets and jobs above can change freely without editing
   # branch-protection rules.
@@ -197,6 +214,7 @@ jobs:
       - keys-manager-compat
       - commitlint
       - actionlint
+      - workflow-scripts
     runs-on: ubuntu-latest
     name: CI Passed
     steps:
