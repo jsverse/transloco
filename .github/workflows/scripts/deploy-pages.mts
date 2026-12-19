@@ -78,11 +78,14 @@ async function createDeployment(): Promise<Deployment> {
   for (let attempt = 1; ; attempt++) {
     let failure: string;
     let final = false;
+    let sent = false;
     try {
+      const oidcToken = await idToken();
+      sent = true;
       const response = await api(deploymentsUrl, {
         artifact_id: artifactId,
         pages_build_version: commit,
-        oidc_token: await idToken(),
+        oidc_token: oidcToken,
       });
       if (response.ok) {
         return (await response.json()) as Deployment;
@@ -93,7 +96,7 @@ async function createDeployment(): Promise<Deployment> {
       createdUnseen ||= !final;
     } catch (error) {
       failure = String(error);
-      createdUnseen = true;
+      createdUnseen ||= sent;
     }
     if (final || attempt === CREATE_ATTEMPTS) {
       throw new Error(`Could not create the Pages deployment: ${failure}`);

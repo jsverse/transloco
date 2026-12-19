@@ -18,7 +18,7 @@ const created = {
 async function deploy(
   creates: object[],
   statuses: object[],
-  { cancelStatus = 200, abort = '', artifactId = '42' } = {},
+  { cancelStatus = 200, abort = '', artifactId = '42', oidcStatus = 200 } = {},
 ) {
   const calls: { method?: string; url?: string; body: string }[] = [];
   const next = (answers: object[]) =>
@@ -33,7 +33,7 @@ async function deploy(
     calls.push({ method: req.method, url: req.url, body });
     const answer =
       req.url === '/oidc'
-        ? { body: { value: 'oidc-token' } }
+        ? { status: oidcStatus, body: { value: 'oidc-token' } }
         : req.url?.endsWith('/cancel')
           ? { status: cancelStatus, body: {} }
           : next(req.method === 'POST' ? creates : statuses);
@@ -215,4 +215,13 @@ test(`GIVEN an artifact ID that is not a number
 
   assert.equal(code, 1);
   assert.deepEqual(calls, []);
+});
+
+test(`GIVEN no ID token can be had
+    WHEN the artifact is deployed
+    THEN it fails without asking for a deployment or cancelling one`, async () => {
+  const { code, calls } = await deploy([created], [], { oidcStatus: 500 });
+
+  assert.equal(code, 1);
+  assert.deepEqual([...new Set(calls.map(({ url }) => url))], ['/oidc']);
 });
