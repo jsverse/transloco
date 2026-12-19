@@ -18,12 +18,13 @@ const created = {
 async function deploy(
   creates: object[],
   statuses: object[],
-  { cancelStatus = 200, abort = false } = {},
+  { cancelStatus = 200, abort = '', artifactId = '42' } = {},
 ) {
   const calls: { method?: string; url?: string; body: string }[] = [];
   const next = (answers: object[]) =>
     (answers.length > 1 ? answers.shift() : answers[0]) as {
       status?: number;
+      drop?: boolean;
       body: object;
     };
   const server = createServer(async (req, res) => {
@@ -36,6 +37,10 @@ async function deploy(
         : req.url?.endsWith('/cancel')
           ? { status: cancelStatus, body: {} }
           : next(req.method === 'POST' ? creates : statuses);
+    if ('drop' in answer && answer.drop) {
+      req.socket.destroy();
+      return;
+    }
     res.writeHead(answer.status ?? 200).end(JSON.stringify(answer.body));
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -48,7 +53,7 @@ async function deploy(
     const child = spawn(process.execPath, [script], {
       env: {
         ...process.env,
-        ARTIFACT_ID: '42',
+        ARTIFACT_ID: artifactId,
         GITHUB_SHA: 'abc',
         GITHUB_TOKEN: 'token',
         GITHUB_API_URL: origin,
@@ -62,7 +67,7 @@ async function deploy(
     let log = '';
     child.stdout.on('data', (chunk) => {
       log += chunk;
-      if (abort && log.includes('Status:')) child.kill('SIGINT');
+      if (abort && log.includes(abort)) child.kill('SIGINT');
     });
     const code = await new Promise((done) => child.on('close', done));
     return { code, log, calls, output: readFileSync(output, 'utf8') };
@@ -109,16 +114,20 @@ test(`GIVEN GitHub errors once on create and once on status
   assert.equal(code, 0);
 });
 
-test(`GIVEN GitHub keeps refusing the deployment
+test(`GIVEN GitHub refuses the deployment
     WHEN the artifact is deployed
-    THEN it fails with GitHub's answer`, async () => {
-  const { code, log } = await deploy(
+    THEN it fails with GitHub's answer, without trying again or cancelling`, async () => {
+  const { code, log, calls } = await deploy(
     [{ status: 400, body: { message: 'bad artifact' } }],
     [],
   );
 
   assert.equal(code, 1);
   assert.match(log, /::error::.*400.*bad artifact/);
+  assert.deepEqual(
+    calls.map(({ method, url }) => `${method} ${url}`),
+    ['GET /oidc', 'POST /repos/o/r/pages/deployments'],
+  );
 });
 
 test(`GIVEN Pages reports that the deployment failed
@@ -164,10 +173,46 @@ test(`GIVEN a pending deployment
   const { code, log, calls } = await deploy(
     [created],
     [{ body: { status: 'syncing_files' } }],
-    { abort: true },
+    { abort: 'Status:' },
   );
 
   assert.equal(code, 1);
   assert.match(log, /::error::The run was aborted, it was cancelled/);
   assert.equal(calls.filter(({ url }) => url?.endsWith('/cancel')).length, 1);
+});
+
+test(`GIVEN GitHub's answer to the create request is lost
+    WHEN the next attempt is refused
+    THEN the deployment that may exist is cancelled by its commit`, async () => {
+  const { code, log, calls } = await deploy(
+    [
+      { drop: true, body: {} },
+      { status: 400, body: { message: 'in progress' } },
+    ],
+    [],
+  );
+
+  assert.equal(code, 1);
+  assert.match(log, /::error::.*400.*In case it was created, it was cancelled/);
+  assert.equal(calls.at(-1)?.url, '/repos/o/r/pages/deployments/abc/cancel');
+});
+
+test(`GIVEN the create request is being retried
+    WHEN the workflow run is cancelled
+    THEN the deployment that may exist is cancelled by its commit`, async () => {
+  const { code, calls } = await deploy([{ status: 500, body: {} }], [], {
+    abort: 'retrying',
+  });
+
+  assert.equal(code, 1);
+  assert.equal(calls.at(-1)?.url, '/repos/o/r/pages/deployments/abc/cancel');
+});
+
+test(`GIVEN an artifact ID that is not a number
+    WHEN the script starts
+    THEN it fails before asking GitHub for anything`, async () => {
+  const { code, calls } = await deploy([created], [], { artifactId: 'none' });
+
+  assert.equal(code, 1);
+  assert.deepEqual(calls, []);
 });

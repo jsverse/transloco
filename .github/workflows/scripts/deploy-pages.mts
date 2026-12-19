@@ -37,6 +37,9 @@ function required(name: string): string {
 }
 
 const artifactId = Number(required('ARTIFACT_ID'));
+if (!Number.isInteger(artifactId)) {
+  throw new Error(`ARTIFACT_ID is not a number: ${process.env.ARTIFACT_ID}`);
+}
 const commit = required('GITHUB_SHA');
 const token = required('GITHUB_TOKEN');
 const deploymentsUrl = `${required('GITHUB_API_URL')}/repos/${required('GITHUB_REPOSITORY')}/pages/deployments`;
@@ -68,9 +71,13 @@ async function idToken(): Promise<string> {
   return ((await response.json()) as { value: string }).value;
 }
 
+/** Whether GitHub may have created the deployment although the request failed. */
+let createdUnseen = false;
+
 async function createDeployment(): Promise<Deployment> {
   for (let attempt = 1; ; attempt++) {
     let failure: string;
+    let final = false;
     try {
       const response = await api(deploymentsUrl, {
         artifact_id: artifactId,
@@ -81,10 +88,14 @@ async function createDeployment(): Promise<Deployment> {
         return (await response.json()) as Deployment;
       }
       failure = `${response.status} ${await response.text()}`;
+      // Any other answer is GitHub refusing the request, which a retry won't change
+      final = response.status !== 429 && response.status < 500;
+      createdUnseen ||= !final;
     } catch (error) {
       failure = String(error);
+      createdUnseen = true;
     }
-    if (attempt === CREATE_ATTEMPTS) {
+    if (final || attempt === CREATE_ATTEMPTS) {
       throw new Error(`Could not create the Pages deployment: ${failure}`);
     }
     console.log(
@@ -107,12 +118,12 @@ async function cancel(id: string | number): Promise<string> {
 }
 
 /** Cancelling the workflow run sends SIGINT, and SIGTERM a few seconds later. */
-function cancelWhenAborted(id: string | number): void {
+function cancelWhenAborted(): void {
   let aborted = false;
   const abort = async () => {
     if (aborted) return;
     aborted = true;
-    console.log(`::error::The run was aborted, ${await cancel(id)}`);
+    console.log(`::error::The run was aborted, ${await cancel(deploymentId)}`);
     process.exit(1);
   };
   process.on('SIGINT', abort);
@@ -148,13 +159,26 @@ async function waitUntilLive(id: string | number): Promise<void> {
 
 class DeploymentFailed extends Error {}
 
-try {
-  const deployment = await createDeployment();
-  const id = deployment.id ?? deployment.status_url?.split('/').pop() ?? commit;
-  console.log(`Created deployment ${id} from artifact ${artifactId}`);
+/**
+ * Pages also knows a deployment by the commit it was built from, which is what
+ * there is to go by until, or unless, GitHub's answer names it.
+ */
+let deploymentId: string | number = commit;
+cancelWhenAborted();
 
-  cancelWhenAborted(id);
-  await waitUntilLive(id);
+try {
+  const deployment = await createDeployment().catch(async (error) => {
+    throw createdUnseen
+      ? new Error(
+          `${error.message}. In case it was created, ${await cancel(commit)}`,
+        )
+      : error;
+  });
+  deploymentId =
+    deployment.id ?? deployment.status_url?.split('/').pop() ?? commit;
+  console.log(`Created deployment ${deploymentId} from artifact ${artifactId}`);
+
+  await waitUntilLive(deploymentId);
 
   appendFileSync(
     required('GITHUB_OUTPUT'),
