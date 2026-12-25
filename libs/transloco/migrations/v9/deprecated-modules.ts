@@ -2,6 +2,7 @@ import { Rule, SchematicContext, Tree } from '@angular-devkit/schematics';
 import type {
   ArrayLiteralExpression,
   CallExpression,
+  Identifier,
   ImportDeclaration,
   Node,
   ObjectLiteralElementLike,
@@ -34,6 +35,16 @@ const DEPRECATED: Record<string, { pkg: string; kind: ModuleKind }> = {
 };
 
 const MODULE_NAMES = /Transloco(Locale|Testing)?Module/;
+
+/** What an array is used as, see `listUse`. */
+type ListUse = 'imports' | 'exports' | 'unknown';
+
+const toListUse = (key: string | undefined): ListUse =>
+  key === 'imports' || key === 'exports' ? key : 'unknown';
+
+/** The Spectator factories, whose options go to `TestBed.configureTestingModule`. */
+const SPECTATOR_FACTORY =
+  /^create(Component|Host|Routing|Directive|Pipe|Service|Http|InjectionContext)Factory$/;
 
 interface Edit {
   start: number;
@@ -69,9 +80,11 @@ export interface DeprecatedModulesResult {
  *   in `imports`, plus `provideTranslocoTesting(opts)` in the `providers` of the
  *   same object literal
  *
- * Only usages that sit directly in an array literal (or, for `forRoot`, in the
- * `imports` of an object literal) are rewritten - those are the shapes where the
- * result is provably equivalent. Anything else, such as a helper returning the
+ * Only usages in a list of imports are rewritten: an array that is the `imports`
+ * or the `exports` of an object literal, or a constant used as `imports`. For
+ * `forRoot` that is the `imports` of an NgModule or of a TestBed configuration,
+ * as its provider is an environment one. Anything else, such as a tuple, a
+ * constant an NgModule exports, a Storybook `moduleMetadata`, a helper returning the
  * module from a function, a namespace import (`transloco.TranslocoModule`) or a
  * barrel re-export, is left alone and reported: moving a module between
  * `imports` and `providers` needs to know where it ends up.
@@ -112,6 +125,8 @@ export function migrateDeprecatedModulesSource(
   // stops compiling in v10, so those usages are reported.
   const namespaces = new Map<string, string>();
   const unresolved: UnresolvedUsage[] = [];
+  // The local names of what is imported from Angular's own packages.
+  const angularNames = new Set<string>();
 
   const lineOf = (node: Node) =>
     file.getLineAndCharacterOfPosition(node.getStart()).line + 1;
@@ -145,6 +160,15 @@ export function migrateDeprecatedModulesSource(
 
     const pkg = statement.moduleSpecifier.text;
     const clause = statement.importClause;
+    if (
+      pkg.startsWith('@angular/') &&
+      clause?.namedBindings &&
+      ts.isNamedImports(clause.namedBindings)
+    ) {
+      clause.namedBindings.elements.forEach((element) =>
+        angularNames.add(element.name.text),
+      );
+    }
     if (pkg !== CORE && pkg !== LOCALE) continue;
     if (!clause || clause.isTypeOnly || !clause.namedBindings) continue;
 
@@ -239,6 +263,123 @@ export function migrateDeprecatedModulesSource(
     return undefined;
   };
 
+  /**
+   * Where the value of an expression ends up: in the `imports` of an object
+   * literal, in its `exports`, or somewhere it can't be told to be a list of
+   * imports, such as a Spectator `overrideModules` tuple or an `it.each` table.
+   */
+  const listUse = (from: Node, seen = new Set<string>()): ListUse => {
+    let node = from;
+
+    while (
+      ts.isArrayLiteralExpression(node.parent) ||
+      ts.isSpreadElement(node.parent) ||
+      ts.isParenthesizedExpression(node.parent) ||
+      ts.isAsExpression(node.parent) ||
+      ts.isSatisfiesExpression(node.parent) ||
+      (ts.isConditionalExpression(node.parent) &&
+        node.parent.condition !== node)
+    ) {
+      node = node.parent;
+    }
+
+    const parent = node.parent;
+    if (ts.isPropertyAssignment(parent) && parent.initializer === node) {
+      return toListUse(keyOf(parent));
+    }
+
+    return ts.isVariableDeclaration(parent) &&
+      parent.initializer === node &&
+      ts.isIdentifier(parent.name)
+      ? constantUse(parent.name, seen)
+      : 'unknown';
+  };
+
+  /**
+   * Where the constant is used in this file. One that is only exported, or not
+   * used at all, counts as a list of imports.
+   */
+  const constantUse = (name: Identifier, seen: Set<string>): ListUse => {
+    if (seen.has(name.text)) return 'imports';
+    seen.add(name.text);
+
+    const uses: ListUse[] = [];
+    const collectUses = (node: Node): void => {
+      ts.forEachChild(node, collectUses);
+      if (!ts.isIdentifier(node) || node.text !== name.text) return;
+
+      const parent = node.parent;
+      const isUse = !(
+        (ts.isVariableDeclaration(parent) && parent.name === node) ||
+        (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+        (ts.isPropertyAssignment(parent) && parent.name === node) ||
+        ts.isTypeQueryNode(parent) ||
+        ts.isExportSpecifier(parent) ||
+        ts.isExportAssignment(parent)
+      );
+      if (!isUse) return;
+
+      uses.push(
+        ts.isShorthandPropertyAssignment(parent)
+          ? toListUse(node.text)
+          : listUse(node, seen),
+      );
+    };
+    ts.forEachChild(file, collectUses);
+
+    return (
+      uses.find((use) => use === 'exports') ??
+      uses.find((use) => use === 'unknown') ??
+      'imports'
+    );
+  };
+
+  /**
+   * Whether the `providers` of the object take environment providers: the
+   * metadata of an NgModule, or what ends up in `configureTestingModule`. The
+   * ones of a component, which Storybook's `moduleMetadata` gives them to, throw
+   * on them (NG0207).
+   */
+  const takesEnvironmentProviders = (object: ObjectLiteralExpression) => {
+    const call = object.parent;
+    if (!ts.isCallExpression(call)) return false;
+
+    const callee = ts.isPropertyAccessExpression(call.expression)
+      ? call.expression.name
+      : call.expression;
+    if (!ts.isIdentifier(callee)) return false;
+
+    const position = call.arguments.indexOf(object);
+
+    return callee.text === 'render'
+      ? position === 1
+      : position === 0 &&
+          (callee.text === 'NgModule' ||
+            callee.text === 'configureTestingModule' ||
+            SPECTATOR_FACTORY.test(callee.text));
+  };
+
+  /**
+   * Whether an element of `imports` may provide something of its own that
+   * competes with the testing providers. There are no types to tell, so it goes
+   * by the name: a module that isn't Angular's, a call, a spread or a constant
+   * may, while any other class is taken for a standalone declarable.
+   */
+  const mayProvide = (element: Node): boolean => {
+    let root = element;
+    while (ts.isCallExpression(root) || ts.isPropertyAccessExpression(root)) {
+      root = root.expression;
+    }
+    if (!ts.isIdentifier(root)) return true;
+    if (angularNames.has(root.text)) return false;
+    if (root !== element) return true;
+
+    return (
+      !bindings.has(root.text) &&
+      (/Module$/.test(root.text) || !/^[A-Z].*[a-z]/.test(root.text))
+    );
+  };
+
   const isTestingForRoot = (node: Node) =>
     ts.isCallExpression(node) &&
     ts.isPropertyAccessExpression(node.expression) &&
@@ -314,7 +455,14 @@ export function migrateDeprecatedModulesSource(
     // Leave them all as they are, and let each one be reported.
     if (array.elements.filter(isTestingForRoot).length > 1) return false;
 
+    // As an import, a later module overrode the testing providers. Moved to
+    // `providers` they would override it instead.
+    const following = array.elements.slice(array.elements.indexOf(call) + 1);
+    if (following.some(mayProvide)) return false;
+
     const object = property.parent;
+    if (!takesEnvironmentProviders(object)) return false;
+
     // A spread can carry a `providers` of its own. Appending to or adding a
     // `providers` property next to it either shadows the user's providers or
     // is shadowed by them, depending on which side the spread sits on, so the
@@ -425,7 +573,10 @@ export function migrateDeprecatedModulesSource(
 
       if (ts.isArrayLiteralExpression(parent)) {
         const target = reExportTarget(parent);
-        if (target === 'blocked') {
+        if (
+          target === 'blocked' ||
+          (target === 'none' && listUse(parent) !== 'imports')
+        ) {
           report(node, binding, node.text);
           return;
         }

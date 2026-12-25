@@ -330,6 +330,76 @@ describe('migrateDeprecatedModulesSource', () => {
     });
   });
 
+  describe('arrays that are not a list of imports', () => {
+    it.each([
+      [
+        `const MODS = [TranslocoModule]; @NgModule({ exports: MODS }) class S {}`,
+      ],
+      [
+        `const MODS = [TranslocoModule]; @NgModule({ exports: [A, ...MODS] }) class S {}`,
+      ],
+      [
+        `const A = [TranslocoModule]; const B = [...A]; @NgModule({ exports: B }) class S {}`,
+      ],
+      [`const exports = [TranslocoModule]; const metadata = { exports };`],
+      [`@NgModule({ exports: [[TranslocoModule]] }) class S {}`],
+      [
+        `createComponentFactory({ component: C, overrideModules: [[TranslocoModule, { set: { exports: [] } }]] });`,
+      ],
+      [`it.each([[TranslocoModule, 'x']])('', () => {});`],
+      [`const TABLE = [TranslocoModule]; it.each(TABLE)('', () => {});`],
+    ])(
+      `GIVEN %s
+        WHEN the source is migrated
+        THEN it is reported and left as it was`,
+      (code) => {
+        const source = join(
+          `import { TranslocoModule } from '@jsverse/transloco';`,
+          code,
+        );
+        const result = migrateDeprecatedModulesSource(source);
+
+        expect(result?.content).toBe(source);
+        expect(result?.migrated).toBe(0);
+        expect(result?.unresolved).toEqual([
+          { name: 'TranslocoModule', line: 2 },
+        ]);
+      },
+    );
+
+    it.each([
+      [`const M = [TranslocoModule]; @Component({ imports: M }) class C {}`],
+      [
+        `const M = [TranslocoModule] as const; @Component({ imports: [A, ...M] }) class C {}`,
+      ],
+      [`const imports = [TranslocoModule]; render(C, { imports });`],
+      [`@Component({ imports: [[TranslocoModule]] }) class C {}`],
+      [
+        `TestBed.overrideComponent(C, { remove: { imports: [TranslocoModule] } });`,
+      ],
+    ])(
+      `GIVEN %s
+        WHEN the source is migrated
+        THEN the directive and pipe replace it`,
+      (code) => {
+        const result = migrateDeprecatedModulesSource(
+          join(`import { TranslocoModule } from '@jsverse/transloco';`, code),
+        );
+
+        expect(result?.content).toBe(
+          join(
+            `import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';`,
+            code.replace(
+              'TranslocoModule',
+              'TranslocoDirective, TranslocoPipe',
+            ),
+          ),
+        );
+        expect(result?.unresolved).toEqual([]);
+      },
+    );
+  });
+
   describe('TranslocoLocaleModule', () => {
     it(`GIVEN a component importing TranslocoLocaleModule
         WHEN the source is migrated
@@ -546,6 +616,83 @@ describe('migrateDeprecatedModulesSource', () => {
         `['providers']: [provideTranslocoTesting({ langs }), Foo]`,
       );
     });
+
+    it.each([
+      `CustomI18nTestModule`,
+      `TranslocoMessageFormatModule.forRoot()`,
+      `...SHARED`,
+      `SHARED_IMPORTS`,
+      `sharedImports`,
+    ])(
+      `GIVEN forRoot followed by %s, which may override its providers
+        WHEN the source is migrated
+        THEN it is reported, as moving it would reverse the precedence`,
+      (following) => {
+        const source = join(
+          header,
+          `TestBed.configureTestingModule({ imports: [TranslocoTestingModule.forRoot({ langs }), ${following}] });`,
+        );
+        const result = migrateDeprecatedModulesSource(source);
+
+        expect(result?.content).toBe(source);
+        expect(result?.unresolved).toEqual([
+          { name: 'TranslocoTestingModule', line: 2 },
+        ]);
+      },
+    );
+
+    it(`GIVEN forRoot after a custom module and before Angular's modules and a component
+        WHEN the source is migrated
+        THEN it is rewritten, as nothing after it competes with its providers`, () => {
+      const result = migrateDeprecatedModulesSource(
+        join(
+          header,
+          `import { RouterTestingModule } from '@angular/router/testing';`,
+          `TestBed.configureTestingModule({ imports: [CustomModule, TranslocoTestingModule.forRoot(o), RouterTestingModule.withRoutes([]), HomeComponent] });`,
+        ),
+      );
+
+      expect(result?.migrated).toBe(1);
+      expect(result?.unresolved).toEqual([]);
+    });
+
+    it.each([
+      `moduleMetadata({ imports: [TranslocoTestingModule.forRoot(o)] });`,
+      `const config = { imports: [TranslocoTestingModule.forRoot(o)] };`,
+    ])(
+      `GIVEN %s, whose providers may not take environment providers
+        WHEN the source is migrated
+        THEN it is reported and left as it was`,
+      (code) => {
+        const source = join(header, code);
+        const result = migrateDeprecatedModulesSource(source);
+
+        expect(result?.content).toBe(source);
+        expect(result?.unresolved).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      [`createComponentFactory({ component: C, `],
+      [`createServiceFactory({ service: S, `],
+      [`render(C, { `],
+    ])(
+      `GIVEN forRoot in the options of %s
+        WHEN the source is migrated
+        THEN the provider is added to them`,
+      (call) => {
+        const result = migrateDeprecatedModulesSource(
+          join(
+            header,
+            `${call}imports: [TranslocoTestingModule.forRoot(o)] });`,
+          ),
+        );
+
+        expect(result?.content).toContain(
+          `providers: [provideTranslocoTesting(o)]`,
+        );
+      },
+    );
 
     it(`GIVEN the bare TranslocoTestingModule in imports
         WHEN the source is migrated
