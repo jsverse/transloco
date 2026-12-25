@@ -46,7 +46,7 @@ The `TranslateModule`, `TranslateService`, `TranslatePipe` and `TranslateDirecti
 1. `import { TranslateService } from '@ngx-translate/core';` will be replaced with `import { TranslocoService } from '@jsverse/transloco';`
 2. `import { TranslateModule, TranslateLoader } from '@ngx-translate/core';` will be replaced with
    `import { TranslateLoader } from '@ngx-translate/core';`
-   `import { TranslocoModule } from '@jsverse/transloco';`
+   `import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';`
 3. `import { TranslateService } from '@ngx-translate/core';` and `import { TranslatePipe } from '@ngx-translate/core';` will be replaced with `import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';`
 
 ### Injections
@@ -88,11 +88,34 @@ These members are left as they are, and each use is printed with its file and li
 
 ### Modules
 
-`TranslateModule` & `TranslateModule.forChild(...)` & `TranslateModule.forRoot(...)` will be replaced with `TranslocoModule`
+`TranslateModule` & `TranslateModule.forChild(...)` & `TranslateModule.forRoot(...)` will be replaced with `TranslocoDirective, TranslocoPipe`
 
 ##### Examples:
 
-1. `TranslateModule.forChild({ loader: { provide: TranslateLoader, useFactory: HttpLoaderFactory, deps: [HttpClient] } })` will be replaced with `TranslocoModule`
+1. `TranslateModule.forChild({ loader: { provide: TranslateLoader, useFactory: HttpLoaderFactory, deps: [HttpClient] } })` will be replaced with `TranslocoDirective, TranslocoPipe`
+
+> ⚠️ The configuration passed to `forRoot(...)` / `forChild(...)` is dropped: Transloco is configured with
+> `provideTransloco(...)` instead. Set it up once with `ng add @jsverse/transloco`, and move any custom loader
+> or scope over by hand.
+
+An NgModule may re-export a module it never imported, but it may not re-export a standalone directive or pipe
+it does not import. So when `TranslateModule` sits in an `exports` array, the migration adds the replacements to
+the sibling `imports` as well:
+
+```ts
+@NgModule({ exports: [CommonModule, TranslateModule] })
+// becomes
+@NgModule({
+  exports: [CommonModule, TranslocoDirective, TranslocoPipe],
+  imports: [TranslocoDirective, TranslocoPipe],
+})
+```
+
+The directive and the pipe only replace the module in a list of imports: an `imports` or `exports` array, or a
+constant used as `imports`. Everywhere else, such as a variable, a `return`, a type argument, a constant used as
+`exports`, or an `exports` whose `imports` is not an array literal, two symbols can't stand for one, so
+`TranslateModule` becomes the deprecated `TranslocoModule`, which works until v10, and is printed with its file
+and line. So is every usage when `typescript` is not installed next to the CLI.
 
 ### Specs
 

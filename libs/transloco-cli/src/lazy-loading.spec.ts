@@ -352,6 +352,7 @@ describe('lazy loading', () => {
         'migrate/ngx-translate/lang-change-handlers',
         'migrate/ngx-translate/migrate-ngx-translate',
         'migrate/ngx-translate/migration-matchers',
+        'migrate/ngx-translate/module-usages',
         'translation-files/index',
         'translation-files/join',
         'translation-files/shared',

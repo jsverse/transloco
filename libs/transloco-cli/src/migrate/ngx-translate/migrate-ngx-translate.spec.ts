@@ -382,20 +382,20 @@ export class SharedModule {}
         .toBe(`import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClientModule, Other } from '@ngx-translate/core';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 @NgModule({
-  imports: [CommonModule, TranslocoModule],
+  imports: [CommonModule, TranslocoDirective, TranslocoPipe],
 })
 export class HomeModule {}
 `);
       expect(read('app/app.module.ts'))
         .toBe(`import { NgModule } from '@angular/core';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 import { AppComponent } from './app.component';
 
 @NgModule({
-  imports: [TranslocoModule],
+  imports: [TranslocoDirective, TranslocoPipe],
   declarations: [AppComponent],
 })
 export class AppModule {}
@@ -403,11 +403,11 @@ export class AppModule {}
       expect(read('app/shared.module.ts'))
         .toBe(`import { NgModule } from '@angular/core';
 import { Foo } from '@ngx-translate/core';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 @NgModule({
-  imports: [TranslocoModule],
-  exports: [TranslocoModule],
+  imports: [TranslocoDirective, TranslocoPipe],
+  exports: [TranslocoDirective, TranslocoPipe],
 })
 export class SharedModule {}
 `);
@@ -434,10 +434,10 @@ export class AppModule {
 
       expect(read('app/app.module.ts'))
         .toBe(`import { NgModule } from '@angular/core';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 
 @NgModule({
-  imports: [TranslocoModule],
+  imports: [TranslocoDirective, TranslocoPipe],
 })
 export class AppModule {
   // The language is read from the browser.
@@ -517,14 +517,14 @@ class Fake {
 `);
       expect(read('app/home.component.spec.ts'))
         .toBe(`import { TestBed } from '@angular/core/testing';
-import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 describe('HomeComponent', () => {
   let translate: TranslocoService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [TranslocoModule],
+      imports: [TranslocoDirective, TranslocoPipe],
     });
     translate = TestBed.inject(TranslocoService);
   });
