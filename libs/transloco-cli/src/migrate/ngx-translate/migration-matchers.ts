@@ -3,10 +3,7 @@ import {
   migrateLangChangeHandlers,
   takeOutMarks,
 } from './lang-change-handlers';
-import {
-  importReExportedDeclarables,
-  reExportWarnings,
-} from './re-exported-declarables';
+import { migrateModuleUsages, moduleUsages } from './module-usages';
 
 /** An attribute of an element, with its value, quoted or not. */
 const ATTRIBUTE = `[^\\s=<>"'/]+(?:\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s"'<>]+))?`;
@@ -28,6 +25,8 @@ const replacePipeName = (match: string) =>
   match.replace(/(\|\s*)translate\b/g, '$1transloco');
 
 const LEFT_PIPE_MESSAGE = `A translate pipe is left, migrate it by hand`;
+
+const LEFT_MODULE_MESSAGE = `The deprecated TranslocoModule is used, as the directive and the pipe can't replace it here: import TranslocoDirective and TranslocoPipe by hand`;
 
 const LANG_CHANGE_HANDLER_MESSAGE = `langChanges$ emits the language string, not an event: the handler reads or passes on the event, or is not an inline function, so adjust it by hand`;
 
@@ -144,16 +143,12 @@ export function generateMatchers() {
     ...tsFiles,
     from: /[^]+/g,
     to: (content: string) =>
-      hasUnreadTemplate(content)
-        ? content
-        : // Not the one of an import, whose braces are followed by `from`.
-          importReExportedDeclarables(
-            content.replace(
-              /(?<![a-zA-Z])TranslateModule(?![^{}]*}\s*from\b)(\.(forRoot|forChild)\(({[^}]*})*[^)]*\))?/g,
-              counterparts.TranslateModule,
-            ),
-          ),
-    warn: (content: string) => reExportWarnings(content),
+      hasUnreadTemplate(content) ? content : migrateModuleUsages(content),
+    warn: (content: string) =>
+      moduleUsages(content).map((index) => ({
+        index,
+        message: LEFT_MODULE_MESSAGE,
+      })),
   };
 
   const imports = {
@@ -326,11 +321,12 @@ function statementEnd(content: string, from: number) {
 }
 
 /**
- * The ngx-translate symbols that have a Transloco counterpart. The module has
- * two, the standalone directive and pipe, as `TranslocoModule` is deprecated.
+ * The ngx-translate symbols that have a Transloco counterpart. The module is
+ * replaced by the standalone directive and pipe where it can be, before the
+ * imports are, see `migrateModuleUsages`.
  */
 const counterparts: Record<string, string> = {
-  TranslateModule: 'TranslocoDirective, TranslocoPipe',
+  TranslateModule: 'TranslocoModule',
   TranslateService: 'TranslocoService',
   TranslatePipe: 'TranslocoPipe',
   TranslateDirective: 'TranslocoDirective',
@@ -357,6 +353,14 @@ function migrateImports(content: string) {
       ),
     ].flatMap(([, names]) => specifiers(names).map(withoutType)),
   );
+  // What the usages of the module became, the standalone symbols when it has none.
+  const keepsModule = moduleUsages(content).length > 0;
+  const moduleImports = [
+    ...(keepsModule ? ['TranslocoModule'] : []),
+    ...(!keepsModule || usagesOf(content, ['TranslocoDirective']).length > 0
+      ? ['TranslocoDirective', 'TranslocoPipe']
+      : []),
+  ];
   const added: string[] = [];
   const renamed: string[] = [];
   const add = (specifier: string) => {
@@ -379,13 +383,11 @@ function migrateImports(content: string) {
         if (!counterpart) return true;
 
         if (alias) {
-          // One alias can't stand for two symbols, so it keeps the module.
-          const single =
-            name === 'TranslateModule' ? 'TranslocoModule' : counterpart;
-
-          add(`${single} as ${alias}`);
+          add(`${counterpart} as ${alias}`);
         } else {
-          specifiers(counterpart).forEach(add);
+          (name === 'TranslateModule' ? moduleImports : [counterpart]).forEach(
+            add,
+          );
           renamed.push(name);
         }
 

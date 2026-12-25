@@ -13,7 +13,7 @@ import {
   PIPE_REGEX,
   generateMatchers,
 } from './migration-matchers';
-import { reExportWarnings } from './re-exported-declarables';
+import { migrateModuleUsages, moduleUsages } from './module-usages';
 
 describe('ngx-translate migration', () => {
   let dir: string;
@@ -328,36 +328,98 @@ describe('ngx-translate migration', () => {
       expect(result.match(/TranslocoDirective/g)).toHaveLength(3);
     });
 
-    it(`GIVEN an imports array that cannot be extended in place
+    it.each([
+      [`@NgModule({ imports: SHARED, exports: [TranslateModule] })`],
+      [`@NgModule({ ...base, exports: [TranslateModule] })`],
+      [`const M = [TranslateModule];\n@NgModule({ exports: M })`],
+      [`const M = [TranslateModule];\n@NgModule({ exports: [...M] })`],
+      [`export const testing = TranslateModule;`],
+      [`export type M = ModuleWithProviders<TranslateModule>;`],
+      [`export const get = () => { return TranslateModule; };`],
+      [`const o = { overrideModules: [[TranslateModule, { set: {} }]] };`],
+    ])(
+      `GIVEN %s, where two symbols cannot replace the module
         WHEN the modules and imports steps run
-        THEN no second imports property is added`, () => {
+        THEN the deprecated TranslocoModule takes its place and is pointed at`,
+      (source) => {
+        const result = migrateModules(
+          `import { TranslateModule } from '@ngx-translate/core';\n${source}`,
+        );
+        const expected = source.replace('TranslateModule', 'TranslocoModule');
+
+        expect(result).toBe(
+          `import { TranslocoModule } from '@jsverse/transloco';\n${expected}`,
+        );
+        expect(moduleUsages(result)).toEqual([
+          result.lastIndexOf('TranslocoModule'),
+        ]);
+      },
+    );
+
+    it(`GIVEN a forRoot() call with nested parentheses kept in a variable
+        WHEN the modules and imports steps run
+        THEN the whole call is replaced by the module`, () => {
       const result = migrateModules(
         [
           `import { TranslateModule } from '@ngx-translate/core';`,
-          ``,
-          `@NgModule({`,
-          `  imports: SHARED_IMPORTS,`,
-          `  exports: [TranslateModule],`,
-          `})`,
-          `export class SharedModule {}`,
+          `export const testing = TranslateModule.forRoot({ loader: { useValue: of({}) }, x: f() });`,
         ].join('\n'),
       );
 
-      expect(result.match(/imports:/g)).toHaveLength(1);
+      expect(result).toBe(
+        [
+          `import { TranslocoModule } from '@jsverse/transloco';`,
+          `export const testing = TranslocoModule;`,
+        ].join('\n'),
+      );
     });
 
-    it(`GIVEN a module re-exporting the declarables and no typescript installed
-        WHEN the warnings are collected
-        THEN the exports are pointed at to be imported by hand`, () => {
-      const source = `@NgModule({ exports: [TranslocoDirective, TranslocoPipe] })`;
+    it(`GIVEN a module in a list of imports and another in a variable
+        WHEN the modules and imports steps run
+        THEN the standalone symbols and the module are both imported`, () => {
+      const result = migrateModules(
+        [
+          `import { TranslateModule } from '@ngx-translate/core';`,
+          `const SHARED = [CommonModule, TranslateModule];`,
+          `@Component({ imports: [...SHARED] }) class A {}`,
+          `export const m = TranslateModule;`,
+        ].join('\n'),
+      );
 
-      expect(reExportWarnings(source, () => undefined)).toEqual([
-        {
-          index: source.indexOf('exports'),
-          message: expect.stringContaining('typescript is not installed'),
-        },
-      ]);
-      expect(reExportWarnings(source)).toEqual([]);
+      expect(result).toBe(
+        [
+          `import { TranslocoModule, TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';`,
+          `const SHARED = [CommonModule, TranslocoDirective, TranslocoPipe];`,
+          `@Component({ imports: [...SHARED] }) class A {}`,
+          `export const m = TranslocoModule;`,
+        ].join('\n'),
+      );
+    });
+
+    it.each([`'imports'`, `['imports']`])(
+      `GIVEN a re-exporting module whose imports key is written %s
+        WHEN the modules and imports steps run
+        THEN that array is extended instead of adding a second imports`,
+      (key) => {
+        const result = migrateModules(
+          `@NgModule({ ${key}: [CommonModule], exports: [TranslateModule] })`,
+        );
+
+        expect(result).toBe(
+          `@NgModule({ ${key}: [CommonModule, TranslocoDirective, TranslocoPipe], exports: [TranslocoDirective, TranslocoPipe] })`,
+        );
+      },
+    );
+
+    it(`GIVEN no typescript installed
+        WHEN the usages are migrated
+        THEN every one becomes the module, which is valid anywhere`, () => {
+      expect(
+        migrateModuleUsages(
+          `@NgModule({ exports: [TranslateModule.forChild()] })`,
+          () => undefined,
+        ),
+      ).toBe(`@NgModule({ exports: [TranslocoModule] })`);
     });
   });
 });

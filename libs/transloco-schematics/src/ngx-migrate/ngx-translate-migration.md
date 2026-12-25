@@ -111,8 +111,11 @@ the sibling `imports` as well:
 })
 ```
 
-An `imports` that is not an array literal - a shared constant, or a spread that may carry one of its own - is
-left untouched, so those modules need the import added by hand.
+The directive and the pipe only replace the module in a list of imports: an `imports` or `exports` array, or a
+constant used as `imports`. Everywhere else, such as a variable, a `return`, a type argument, a constant used as
+`exports`, or an `exports` whose `imports` is not an array literal, two symbols can't stand for one, so
+`TranslateModule` becomes the deprecated `TranslocoModule`, which works until v10, and is printed with its file
+and line. So is every usage when `typescript` is not installed next to the CLI.
 
 ### Specs
 
