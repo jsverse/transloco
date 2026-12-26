@@ -394,6 +394,10 @@ export class TranslocoService {
       const providerScope = lang;
       lang = providerScope.scope;
       inlineLoader = resolveInlineLoader(providerScope, providerScope.scope);
+      // Set the alias before loading, the scope's translation is saved under it
+      if (providerScope.alias) {
+        this._setScopeAlias(providerScope.scope, providerScope.alias);
+      }
     }
 
     lang = lang as string;

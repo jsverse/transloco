@@ -5,6 +5,7 @@ import {
   OnInit,
   Signal,
   signal,
+  Type,
 } from '@angular/core';
 import { fakeAsync, TestBed } from '@angular/core/testing';
 import { createComponentFactory, Spectator } from '@ngneat/spectator/vitest';
@@ -13,6 +14,7 @@ import { Translation } from '../transloco.types';
 import { TranslocoModule } from '../transloco.module';
 import { TranslocoTestingModule } from '../transloco-testing.module';
 import { translateSignal, translateObjectSignal } from '../transloco.signal';
+import { provideTranslocoScope } from '../transloco.providers';
 
 import { providersMock, runLoader } from './mocks';
 
@@ -259,4 +261,68 @@ describe('Synchronous translateSignal', () => {
       'TranslatedHome',
     );
   });
+});
+
+describe('translateSignal with a scope alias', () => {
+  const scopeWithAlias = provideTranslocoScope({
+    scope: 'lazy-page',
+    alias: 'myAlias',
+  });
+
+  @Component({
+    template: `<div id="text">{{ title() }}</div>`,
+    providers: [scopeWithAlias],
+  })
+  class SignalComponent {
+    title = translateSignal('title');
+  }
+
+  @Component({
+    template: `<div id="object">{{ obj().a?.b }}</div>`,
+    providers: [scopeWithAlias],
+  })
+  class ObjectSignalComponent {
+    obj = translateObjectSignal('obj');
+  }
+
+  @Component({
+    imports: [TranslocoModule],
+    template: `<div id="pipe">{{ 'myAlias.title' | transloco }}</div>`,
+    providers: [scopeWithAlias],
+  })
+  class PipeComponent {}
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [providersMock] });
+  });
+
+  function render(component: Type<unknown>): HTMLElement {
+    const fixture = TestBed.createComponent(component);
+    fixture.detectChanges();
+    runLoader();
+    fixture.detectChanges();
+
+    return fixture.nativeElement;
+  }
+
+  it(`GIVEN a scope with an alias that translateSignal loaded first
+      WHEN another component uses the alias in the pipe
+      THEN should display the translation in both`, fakeAsync(() => {
+    expect(render(SignalComponent).textContent).toBe('Admin Lazy english');
+    expect(render(PipeComponent).textContent).toBe('Admin Lazy english');
+  }));
+
+  it(`GIVEN a scope with an alias that translateObjectSignal loaded first
+      WHEN another component uses the alias in the pipe
+      THEN should display the translation in both`, fakeAsync(() => {
+    expect(render(ObjectSignalComponent).textContent).toBe('a.b english');
+    expect(render(PipeComponent).textContent).toBe('Admin Lazy english');
+  }));
+
+  it(`GIVEN a scope with an alias that the pipe loaded first
+      WHEN another component uses translateSignal
+      THEN should display the translation in both`, fakeAsync(() => {
+    expect(render(PipeComponent).textContent).toBe('Admin Lazy english');
+    expect(render(SignalComponent).textContent).toBe('Admin Lazy english');
+  }));
 });
