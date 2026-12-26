@@ -394,10 +394,6 @@ export class TranslocoService {
       const providerScope = lang;
       lang = providerScope.scope;
       inlineLoader = resolveInlineLoader(providerScope, providerScope.scope);
-      // Set the alias before loading, the scope's translation is saved under it
-      if (providerScope.alias) {
-        this._setScopeAlias(providerScope.scope, providerScope.alias);
-      }
     }
 
     lang = lang as string;
@@ -750,10 +746,25 @@ export class TranslocoService {
    * @internal
    */
   _setScopeAlias(scope: string, alias: string) {
+    const previousName = this.getMappedScope(scope);
     if (!this.config.scopeMapping) {
       this.config.scopeMapping = {};
     }
     this.config.scopeMapping[scope] = alias;
+
+    if (previousName === alias) return;
+
+    // The scope may already be loaded under another name, e.g. by a signal.
+    // Keep that name working and make the translations available under the alias.
+    this.translations.forEach((translation, lang) => {
+      const scopeTranslation = this.getObjectByKey(translation, previousName);
+      if (!isEmpty(scopeTranslation)) {
+        this.translations.set(lang, {
+          ...flatten({ [alias]: scopeTranslation }),
+          ...translation,
+        });
+      }
+    });
   }
 
   private isLoadedTranslation(lang: string) {

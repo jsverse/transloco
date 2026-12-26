@@ -15,6 +15,7 @@ import { TranslocoModule } from '../transloco.module';
 import { TranslocoTestingModule } from '../transloco-testing.module';
 import { translateSignal, translateObjectSignal } from '../transloco.signal';
 import { provideTranslocoScope } from '../transloco.providers';
+import { TranslocoService } from '../transloco.service';
 
 import { providersMock, runLoader } from './mocks';
 
@@ -324,5 +325,32 @@ describe('translateSignal with a scope alias', () => {
       THEN should display the translation in both`, fakeAsync(() => {
     expect(render(PipeComponent).textContent).toBe('Admin Lazy english');
     expect(render(SignalComponent).textContent).toBe('Admin Lazy english');
+  }));
+
+  it(`GIVEN a scope that was loaded without its alias
+      WHEN components use the alias in translateSignal and in the pipe
+      THEN should display the translation in both`, fakeAsync(() => {
+    TestBed.inject(TranslocoService).load('lazy-page/en').subscribe();
+    runLoader();
+
+    expect(render(SignalComponent).textContent).toBe('Admin Lazy english');
+    expect(render(PipeComponent).textContent).toBe('Admin Lazy english');
+    expect(render(SignalComponent).textContent).toBe('Admin Lazy english');
+  }));
+
+  it(`GIVEN a scope with an alias that translateSignal loaded first
+      WHEN another component uses the scope without the alias in the pipe
+      THEN should display the translation in both`, fakeAsync(() => {
+    @Component({
+      imports: [TranslocoModule],
+      template: `{{ 'lazyPage.title' | transloco }}`,
+      providers: [provideTranslocoScope('lazy-page')],
+    })
+    class PipeWithoutAliasComponent {}
+
+    expect(render(SignalComponent).textContent).toBe('Admin Lazy english');
+    expect(render(PipeWithoutAliasComponent).textContent).toBe(
+      'Admin Lazy english',
+    );
   }));
 });
