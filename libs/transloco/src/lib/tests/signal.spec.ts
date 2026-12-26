@@ -353,4 +353,22 @@ describe('translateSignal with a scope alias', () => {
       'Admin Lazy english',
     );
   }));
+
+  it(`GIVEN a scope that is already loaded
+      WHEN a component provides the scope with an empty alias
+      THEN should not add its translations without a prefix`, fakeAsync(() => {
+    @Component({
+      imports: [TranslocoModule],
+      template: `{{ 'lazyPage.title' | transloco }}`,
+      providers: [provideTranslocoScope({ scope: 'lazy-page', alias: '' })],
+    })
+    class EmptyAliasComponent {}
+
+    const service = TestBed.inject(TranslocoService);
+    service.load('lazy-page/en').subscribe();
+    runLoader();
+
+    expect(render(EmptyAliasComponent).textContent).toBe('Admin Lazy english');
+    expect(service.getTranslation('en')).not.toHaveProperty('title');
+  }));
 });

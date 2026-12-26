@@ -752,7 +752,7 @@ export class TranslocoService {
     }
     this.config.scopeMapping[scope] = alias;
 
-    if (previousName === alias) return;
+    if (!alias || previousName === alias) return;
 
     // The scope may already be loaded under another name, e.g. by a signal.
     // Keep that name working and make the translations available under the alias.
