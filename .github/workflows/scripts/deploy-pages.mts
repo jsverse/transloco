@@ -75,6 +75,13 @@ async function idToken(): Promise<string> {
 let createdUnseen = false;
 /** Whether GitHub was asked for a deployment at all, so that there may be one to cancel. */
 let requested = false;
+/** The create request on its way, if any. Its answer names the deployment to cancel. */
+let creating: Promise<unknown> = Promise.resolve();
+/**
+ * Pages also knows a deployment by the commit it was built from, which is what
+ * there is to go by until, or unless, GitHub's answer names it.
+ */
+let deploymentId: string | number = commit;
 
 async function createDeployment(): Promise<Deployment> {
   for (let attempt = 1; ; attempt++) {
@@ -84,13 +91,24 @@ async function createDeployment(): Promise<Deployment> {
     try {
       const oidcToken = await idToken();
       sent = requested = true;
-      const response = await api(deploymentsUrl, {
+      const request = api(deploymentsUrl, {
         artifact_id: artifactId,
         pages_build_version: commit,
         oidc_token: oidcToken,
+      }).then(async (response) => {
+        const deployment = response.ok
+          ? ((await response.json()) as Deployment)
+          : undefined;
+        deploymentId =
+          deployment?.id ??
+          deployment?.status_url?.split('/').pop() ??
+          deploymentId;
+        return { response, deployment };
       });
-      if (response.ok) {
-        return (await response.json()) as Deployment;
+      creating = request.catch(() => undefined);
+      const { response, deployment } = await request;
+      if (deployment) {
+        return deployment;
       }
       failure = `${response.status} ${await response.text()}`;
       // Any other answer is GitHub refusing the request, which a retry won't change
@@ -128,6 +146,8 @@ function cancelWhenAborted(): void {
   const abort = async () => {
     if (aborted) return;
     aborted = true;
+    // Cancelling before GitHub has answered could miss the deployment
+    await creating;
     console.log(
       requested
         ? `::error::The run was aborted, ${await cancel(deploymentId)}`
@@ -168,11 +188,6 @@ async function waitUntilLive(id: string | number): Promise<void> {
 
 class DeploymentFailed extends Error {}
 
-/**
- * Pages also knows a deployment by the commit it was built from, which is what
- * there is to go by until, or unless, GitHub's answer names it.
- */
-let deploymentId: string | number = commit;
 cancelWhenAborted();
 
 try {
@@ -183,8 +198,6 @@ try {
         )
       : error;
   });
-  deploymentId =
-    deployment.id ?? deployment.status_url?.split('/').pop() ?? commit;
   console.log(`Created deployment ${deploymentId} from artifact ${artifactId}`);
 
   await waitUntilLive(deploymentId);

@@ -18,9 +18,17 @@ const created = {
 async function deploy(
   creates: object[],
   statuses: object[],
-  { cancelStatus = 200, abort = '', artifactId = '42', oidcStatus = 200 } = {},
+  {
+    cancelStatus = 200,
+    // Text in the log, or 'create' for the create request, at which the run is cancelled
+    abort = '',
+    artifactId = '42',
+    oidcStatus = 200,
+    pollInterval = '1',
+  } = {},
 ) {
   const calls: { method?: string; url?: string; body: string }[] = [];
+  let cancelRun = () => {};
   const next = (answers: object[]) =>
     (answers.length > 1 ? answers.shift() : answers[0]) as {
       status?: number;
@@ -37,6 +45,11 @@ async function deploy(
         : req.url?.endsWith('/cancel')
           ? { status: cancelStatus, body: {} }
           : next(req.method === 'POST' ? creates : statuses);
+    if (abort === 'create' && req.method === 'POST' && answer === creates[0]) {
+      cancelRun();
+      // GitHub answers only after the signal arrived
+      await new Promise((done) => setTimeout(done, 200));
+    }
     if ('drop' in answer && answer.drop) {
       req.socket.destroy();
       return;
@@ -61,9 +74,10 @@ async function deploy(
         GITHUB_OUTPUT: output,
         ACTIONS_ID_TOKEN_REQUEST_URL: `${origin}/oidc`,
         ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
-        POLL_INTERVAL_MS: '1',
+        POLL_INTERVAL_MS: pollInterval,
       },
     });
+    cancelRun = () => child.kill('SIGINT');
     let log = '';
     child.stdout.on('data', (chunk) => {
       log += chunk;
@@ -202,6 +216,8 @@ test(`GIVEN the create request is being retried
     THEN the deployment that may exist is cancelled by its commit`, async () => {
   const { code, calls } = await deploy([{ status: 500, body: {} }], [], {
     abort: 'retrying',
+    // Long enough for the signal to arrive while it waits to try again
+    pollInterval: '2000',
   });
 
   assert.equal(code, 1);
@@ -232,9 +248,26 @@ test(`GIVEN no deployment was asked for yet
   const { code, log, calls } = await deploy([created], [], {
     oidcStatus: 500,
     abort: 'retrying',
+    pollInterval: '2000',
   });
 
   assert.equal(code, 1);
   assert.match(log, /aborted before a deployment was asked for/);
   assert.deepEqual([...new Set(calls.map(({ url }) => url))], ['/oidc']);
+});
+
+test(`GIVEN the create request is on its way
+    WHEN the workflow run is cancelled
+    THEN it waits for GitHub's answer and cancels the deployment it names`, async () => {
+  const { code, calls } = await deploy([created], [], { abort: 'create' });
+
+  assert.equal(code, 1);
+  assert.deepEqual(
+    calls.map(({ method, url }) => `${method} ${url}`),
+    [
+      'GET /oidc',
+      'POST /repos/o/r/pages/deployments',
+      'POST /repos/o/r/pages/deployments/dep/cancel',
+    ],
+  );
 });
