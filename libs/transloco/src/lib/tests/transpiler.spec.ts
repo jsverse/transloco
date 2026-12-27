@@ -92,6 +92,34 @@ describe('TranslocoTranspiler', () => {
         expect(parsed).toEqual('Hello World');
       },
     );
+
+    it(`GIVEN overlapping start markers in default interpolation
+       WHEN transpiling a placeholder surrounded by marker characters
+       THEN should preserve the outer characters and replace the inner placeholder`, () => {
+      const transpiler = transpilerFactory()();
+      const parsed = transpiler.transpile(
+        getTranspilerParams('{{{name}}}', {
+          params: { name: 'World' },
+        }),
+      );
+
+      expect(parsed).toEqual('{World}');
+    });
+
+    it(`GIVEN an empty start marker
+       WHEN transpiling a placeholder terminated by the end marker
+       THEN should replace the placeholder with the parameter value`, () => {
+      const transpiler = transpilerFactory(
+        translocoConfig({ interpolation: ['', '}}'] }),
+      )();
+      const parsed = transpiler.transpile(
+        getTranspilerParams('name}}', {
+          params: { name: 'World' },
+        }),
+      );
+
+      expect(parsed).toEqual('World');
+    });
   });
 
   describe('FunctionalTranspiler', () => {

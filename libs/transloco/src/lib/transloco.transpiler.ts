@@ -154,11 +154,18 @@ function resolveMatcher(config: TranslocoConfig): RegExp {
   const [start, end] = config.interpolation;
   const escapedStart = escapeRegExp(start);
   const escapedEnd = escapeRegExp(end);
+  const boundaryChars = [
+    start ? escapeRegExp(start[0]) : '',
+    end ? escapeRegExp(end[end.length - 1]) : '',
+  ];
+  const excluded = [
+    ...new Set([escapedStart, escapedEnd, ...boundaryChars]),
+  ].filter(Boolean);
+  const body = excluded.length
+    ? `((?:(?!${excluded.join('|')})[\\s\\S])*?)`
+    : '([\\s\\S]*?)';
 
-  return new RegExp(
-    `${escapedStart}((?:(?!${escapedStart}|${escapedEnd})[\\s\\S])*?)${escapedEnd}`,
-    'g',
-  );
+  return new RegExp(`${escapedStart}${body}${escapedEnd}`, 'g');
 }
 
 export interface TranslocoTranspilerFunction {
