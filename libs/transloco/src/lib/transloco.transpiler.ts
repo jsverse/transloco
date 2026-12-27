@@ -146,10 +146,19 @@ export class DefaultTranspiler implements TranslocoTranspiler {
   }
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+}
+
 function resolveMatcher(config: TranslocoConfig): RegExp {
   const [start, end] = config.interpolation;
+  const escapedStart = escapeRegExp(start);
+  const escapedEnd = escapeRegExp(end);
 
-  return new RegExp(`${start}([^${start}${end}]*?)${end}`, 'g');
+  return new RegExp(
+    `${escapedStart}([^${escapedStart}${escapedEnd}]*?)${escapedEnd}`,
+    'g',
+  );
 }
 
 export interface TranslocoTranspilerFunction {

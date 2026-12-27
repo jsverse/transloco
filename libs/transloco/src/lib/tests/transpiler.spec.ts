@@ -69,6 +69,31 @@ describe('TranslocoTranspiler', () => {
     );
   });
 
+  describe('DefaultTranspiler with regex metacharacters in custom interpolation', () => {
+    it.each<[string, string]>([
+      ['${', '}'],
+      ['[[', ']]'],
+      ['((', '))'],
+      ['<.*>', '</.*>'],
+    ])(
+      `GIVEN custom interpolation markers %s/%s
+       WHEN transpiling a string with an interpolation parameter
+       THEN should replace the placeholder with the parameter value`,
+      (start, end) => {
+        const transpiler = transpilerFactory(
+          translocoConfig({ interpolation: [start, end] }),
+        )();
+        const parsed = transpiler.transpile(
+          getTranspilerParams(`Hello ${start} name ${end}`, {
+            params: { name: 'World' },
+          }),
+        );
+
+        expect(parsed).toEqual('Hello World');
+      },
+    );
+  });
+
   describe('FunctionalTranspiler', () => {
     withDefaultBehaviorTests(functionTranspilerFactory());
   });
