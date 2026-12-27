@@ -156,7 +156,7 @@ function resolveMatcher(config: TranslocoConfig): RegExp {
   const escapedEnd = escapeRegExp(end);
 
   return new RegExp(
-    `${escapedStart}([^${escapedStart}${escapedEnd}]*?)${escapedEnd}`,
+    `${escapedStart}((?:(?!${escapedStart}|${escapedEnd})[\\s\\S])*?)${escapedEnd}`,
     'g',
   );
 }

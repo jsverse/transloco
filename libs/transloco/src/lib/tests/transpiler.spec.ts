@@ -84,8 +84,8 @@ describe('TranslocoTranspiler', () => {
           translocoConfig({ interpolation: [start, end] }),
         )();
         const parsed = transpiler.transpile(
-          getTranspilerParams(`Hello ${start} name ${end}`, {
-            params: { name: 'World' },
+          getTranspilerParams(`Hello ${start} user.name ${end}`, {
+            params: { 'user.name': 'World' },
           }),
         );
 
