@@ -12,12 +12,21 @@ class Factories {
     staticProperty.translate('member.static-property');
 }
 
+function shorthand(objectShorthand: TranslocoService) {
+  return objectShorthand.translate('member.object-shorthand');
+}
+
+const aliasFactory = (objectAlias: TranslocoService) =>
+  objectAlias.translate('member.object-alias');
+
 const factories = {
   create(objectMethod: TranslocoService) {
     return objectMethod.translate('member.object-method');
   },
   build: (objectProperty: TranslocoService) =>
     objectProperty.translate('member.object-property'),
+  shorthand,
+  alias: aliasFactory,
 };
 
 // Each parameter has its own name, as the collected names apply file-wide
@@ -40,6 +49,16 @@ export const providers = [
   {
     provide: APP_NAME,
     useFactory: factories.build,
+    deps: [TranslocoService],
+  },
+  {
+    provide: APP_NAME,
+    useFactory: factories.shorthand,
+    deps: [TranslocoService],
+  },
+  {
+    provide: APP_NAME,
+    useFactory: factories.alias,
     deps: [TranslocoService],
   },
 ];

@@ -76,6 +76,8 @@ export function testFactoryProviderExtraction(
           'member.static-property',
           'member.object-method',
           'member.object-property',
+          'member.object-shorthand',
+          'member.object-alias',
         ],
       },
       {
@@ -100,6 +102,10 @@ export function testFactoryProviderExtraction(
         'from-factory',
         'from-static-factory',
       ]);
+    });
+
+    it('GIVEN a useFactory whose name is shadowed by a closer binding WHEN keys are extracted THEN the outer function is not taken for the factory', () => {
+      assertExtractedKeys('shadowed', ['shadowed.closest']);
     });
   });
 }

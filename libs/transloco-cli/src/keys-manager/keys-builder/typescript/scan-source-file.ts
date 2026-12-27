@@ -1,5 +1,6 @@
 import type {
   ArrowFunction,
+  BindingName,
   CallExpression,
   ClassElement,
   Decorator,
@@ -101,54 +102,70 @@ function resolveProviderFactories(
   prop: ObjectLiteralElementLike,
 ): SignatureDeclaration[] {
   if (!prop.name || !isNamed(prop.name, 'useFactory')) return [];
-  if (ts.isMethodDeclaration(prop)) return [prop];
-  if (ts.isShorthandPropertyAssignment(prop)) {
-    const { text } = prop.name;
-
-    return resolveInClosestScope(prop, (statement) =>
-      declaredFunctions(statement, text),
-    );
-  }
-  if (!ts.isPropertyAssignment(prop)) return [];
+  if (!ts.isPropertyAssignment(prop)) return memberFunctions(prop);
 
   const factory = unwrapExpression(prop.initializer);
-  if (isInlineFunction(factory)) return [factory];
-  if (ts.isIdentifier(factory)) {
-    return resolveInClosestScope(prop, (statement) =>
-      declaredFunctions(statement, factory.text),
-    );
-  }
-  if (!ts.isPropertyAccessExpression(factory)) return [];
+  if (!ts.isPropertyAccessExpression(factory)) return memberFunctions(prop);
 
   const owner = unwrapExpression(factory.expression);
 
   return ts.isIdentifier(owner)
-    ? resolveInClosestScope(prop, (statement) =>
+    ? resolveInClosestScope(prop, owner.text, (statement) =>
         declaredMemberFunctions(statement, owner.text, factory.name.text),
       )
     : [];
 }
 
-// The functions `find` returns for the closest scope around `from` that has
-// any; empty when there is none, e.g. the factory is imported.
+// What `find` returns for the statements declaring `name` in the closest scope
+// around `from`; empty when a parameter shadows them or there are none, e.g.
+// the factory is imported.
 function resolveInClosestScope(
   from: Node,
+  name: string,
   find: (statement: Statement) => SignatureDeclaration[],
 ): SignatureDeclaration[] {
   for (let node: Node | undefined = from; node; node = node.parent) {
-    if (
-      !ts.isSourceFile(node) &&
-      !ts.isBlock(node) &&
-      !ts.isModuleBlock(node)
+    if (ts.isFunctionLike(node)) {
+      if (node.parameters.some((param) => bindsName(param.name, name))) {
+        return [];
+      }
+    } else if (
+      ts.isSourceFile(node) ||
+      ts.isBlock(node) ||
+      ts.isModuleBlock(node)
     ) {
-      continue;
+      const declaring = node.statements.filter((statement) =>
+        declaresName(statement, name),
+      );
+      if (declaring.length) return declaring.flatMap(find);
     }
-
-    const functions = node.statements.flatMap(find);
-    if (functions.length) return functions;
   }
 
   return [];
+}
+
+function declaresName(statement: Statement, name: string): boolean {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.some((declaration) =>
+      bindsName(declaration.name, name),
+    );
+  }
+
+  return (
+    (ts.isFunctionDeclaration(statement) ||
+      ts.isClassDeclaration(statement) ||
+      ts.isEnumDeclaration(statement)) &&
+    statement.name?.text === name
+  );
+}
+
+// `name`, `{ name }` or `[name]`
+function bindsName(binding: BindingName, name: string): boolean {
+  if (ts.isIdentifier(binding)) return binding.text === name;
+
+  return binding.elements.some(
+    (element) => ts.isBindingElement(element) && bindsName(element.name, name),
+  );
 }
 
 // `function name() {}` or `const name = () => {}`
@@ -175,14 +192,34 @@ function declaredMemberFunctions(
   owner: string,
   name: string,
 ): SignatureDeclaration[] {
-  return declaredMembers(statement, owner).flatMap((member) => {
-    if (!member.name || !isNamed(member.name, name)) return [];
-    if (ts.isMethodDeclaration(member)) return [member];
+  return declaredMembers(statement, owner).flatMap((member) =>
+    member.name && isNamed(member.name, name) ? memberFunctions(member) : [],
+  );
+}
 
-    return ts.isPropertyDeclaration(member) || ts.isPropertyAssignment(member)
-      ? initializerFunctions(member.initializer)
-      : [];
-  });
+// `name() {}`, `name: () => {}`, or `name` and `name: other` referring to a
+// function declared in this file.
+function memberFunctions(
+  member: ClassElement | ObjectLiteralElementLike,
+): SignatureDeclaration[] {
+  if (ts.isMethodDeclaration(member)) return [member];
+
+  let value: Expression | undefined;
+  if (ts.isShorthandPropertyAssignment(member)) {
+    value = member.name;
+  } else if (
+    (ts.isPropertyDeclaration(member) || ts.isPropertyAssignment(member)) &&
+    member.initializer
+  ) {
+    value = unwrapExpression(member.initializer);
+  }
+  if (!value || !ts.isIdentifier(value)) return initializerFunctions(value);
+
+  const { text } = value;
+
+  return resolveInClosestScope(member, text, (statement) =>
+    declaredFunctions(statement, text),
+  );
 }
 
 function declaredMembers(
