@@ -284,8 +284,9 @@ test(`GIVEN a cancelled run whose cancel request is slow
     THEN no further deployment is asked for`, async () => {
   const { code, calls } = await deploy([{ status: 500, body: {} }], [], {
     abort: 'retrying',
-    pollInterval: '100',
-    cancelDelay: 600,
+    // The signal arrives well within the wait, and the cancel outlasts it
+    pollInterval: '1000',
+    cancelDelay: 2500,
   });
 
   assert.equal(code, 1);
