@@ -132,9 +132,14 @@ function resolveInClosestScope(
     } else if (
       ts.isSourceFile(node) ||
       ts.isBlock(node) ||
-      ts.isModuleBlock(node)
+      ts.isModuleBlock(node) ||
+      ts.isCaseBlock(node)
     ) {
-      const declaring = node.statements.filter((statement) =>
+      // The clauses of a `switch` share one scope
+      const statements = ts.isCaseBlock(node)
+        ? node.clauses.flatMap((clause) => [...clause.statements])
+        : node.statements;
+      const declaring = statements.filter((statement) =>
         declaresName(statement, name),
       );
       if (declaring.length) return declaring.flatMap(find);

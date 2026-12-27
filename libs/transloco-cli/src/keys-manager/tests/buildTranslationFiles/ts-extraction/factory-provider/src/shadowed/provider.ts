@@ -40,6 +40,17 @@ export function fromVariable(registry: Factory[]) {
   return { provide: APP_NAME, useFactory: create };
 }
 
+export function fromSwitchClause(registry: Factory[], kind: number) {
+  switch (kind) {
+    case 0:
+      const create = registry[0];
+
+      return { provide: APP_NAME, useFactory: create };
+    default:
+      return { provide: APP_NAME, useFactory: create };
+  }
+}
+
 export function fromClosestFunction() {
   const create = (closest: TranslocoService) =>
     closest.translate('shadowed.closest');
