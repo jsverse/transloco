@@ -93,6 +93,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
+      # MUST run before Version, which creates the releases/{version} tag: without
+      # --from the changelog step starts at that new tag and comes out as a
+      # "version bump only". --merged keeps the v9 tags out of the v8 range
+      - name: Resolve previous release tag
+        id: prev-tag
+        run: |
+          set -o pipefail
+          PREV=$(git -c versionsort.suffix=- tag --merged HEAD --list 'releases/*' --sort=-v:refname | sed -n 1p)
+          if [[ -z "$PREV" ]]; then
+            echo "::error::No releases/* tag is reachable from HEAD"
+            exit 1
+          fi
+          echo "value=$PREV" >> "$GITHUB_OUTPUT"
+
       # Always bump the manifests for real so the version is on disk for the
       # build + publish steps. On a dry run we pass --git-commit=false
       # --git-tag=false: the files are written (never pushed) so the publish
@@ -149,7 +163,9 @@ jobs:
         if: ${{ !inputs.dry-run }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx nx release changelog ${{ steps.version.outputs.value }} --verbose
+          VERSION: ${{ steps.version.outputs.value }}
+          PREV: ${{ steps.prev-tag.outputs.value }}
+        run: npx nx release changelog "$VERSION" --from "$PREV" --verbose
 
       # The changelog step commits CHANGELOG.md locally — push it too
       - name: Push changelog commit
