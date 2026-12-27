@@ -14,6 +14,8 @@ const CREATE_ATTEMPTS = 5;
 const MAX_STATUS_ERRORS = 10;
 const TIMEOUT = 10 * 60 * 1000;
 const INTERVAL = Number(process.env.POLL_INTERVAL_MS ?? 5000);
+// A cancelled run is killed some 10 seconds after its first signal
+const ABORT_WAIT = Number(process.env.ABORT_WAIT_MS ?? 5000);
 
 const FAILED_STATUSES = [
   'deployment_failed',
@@ -77,6 +79,10 @@ let createdUnseen = false;
 let requested = false;
 /** The create request on its way, if any. Its answer names the deployment to cancel. */
 let creating: Promise<unknown> = Promise.resolve();
+/** Whether the run was cancelled, after which nothing more is asked for. */
+let aborted = false;
+/** Never settles: the abort handler ends the process. */
+const untilExit = new Promise<never>(() => undefined);
 /**
  * Pages also knows a deployment by the commit it was built from, which is what
  * there is to go by until, or unless, GitHub's answer names it.
@@ -90,6 +96,7 @@ async function createDeployment(): Promise<Deployment> {
     let sent = false;
     try {
       const oidcToken = await idToken();
+      if (aborted) await untilExit;
       sent = requested = true;
       const request = api(deploymentsUrl, {
         artifact_id: artifactId,
@@ -107,6 +114,7 @@ async function createDeployment(): Promise<Deployment> {
       });
       creating = request.catch(() => undefined);
       const { response, deployment } = await request;
+      if (aborted) await untilExit;
       if (deployment) {
         return deployment;
       }
@@ -142,12 +150,12 @@ async function cancel(id: string | number): Promise<string> {
 
 /** Cancelling the workflow run sends SIGINT, and SIGTERM a few seconds later. */
 function cancelWhenAborted(): void {
-  let aborted = false;
   const abort = async () => {
     if (aborted) return;
     aborted = true;
-    // Cancelling before GitHub has answered could miss the deployment
-    await creating;
+    // Cancelling before GitHub has answered could miss the deployment, but
+    // waiting too long for the answer would leave no time to cancel at all
+    await Promise.race([creating, sleep(ABORT_WAIT)]);
     console.log(
       requested
         ? `::error::The run was aborted, ${await cancel(deploymentId)}`

@@ -25,6 +25,8 @@ async function deploy(
     artifactId = '42',
     oidcStatus = 200,
     pollInterval = '1',
+    cancelDelay = 0,
+    abortWait = '5000',
   } = {},
 ) {
   const calls: { method?: string; url?: string; body: string }[] = [];
@@ -33,6 +35,7 @@ async function deploy(
     (answers.length > 1 ? answers.shift() : answers[0]) as {
       status?: number;
       drop?: boolean;
+      delay?: number;
       body: object;
     };
   const server = createServer(async (req, res) => {
@@ -43,12 +46,15 @@ async function deploy(
       req.url === '/oidc'
         ? { status: oidcStatus, body: { value: 'oidc-token' } }
         : req.url?.endsWith('/cancel')
-          ? { status: cancelStatus, body: {} }
+          ? { status: cancelStatus, delay: cancelDelay, body: {} }
           : next(req.method === 'POST' ? creates : statuses);
     if (abort === 'create' && req.method === 'POST' && answer === creates[0]) {
       cancelRun();
       // GitHub answers only after the signal arrived
       await new Promise((done) => setTimeout(done, 200));
+    }
+    if ('delay' in answer && answer.delay) {
+      await new Promise((done) => setTimeout(done, answer.delay));
     }
     if ('drop' in answer && answer.drop) {
       req.socket.destroy();
@@ -75,6 +81,7 @@ async function deploy(
         ACTIONS_ID_TOKEN_REQUEST_URL: `${origin}/oidc`,
         ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
         POLL_INTERVAL_MS: pollInterval,
+        ABORT_WAIT_MS: abortWait,
       },
     });
     cancelRun = () => child.kill('SIGINT');
@@ -269,5 +276,35 @@ test(`GIVEN the create request is on its way
       'POST /repos/o/r/pages/deployments',
       'POST /repos/o/r/pages/deployments/dep/cancel',
     ],
+  );
+});
+
+test(`GIVEN a cancelled run whose cancel request is slow
+    WHEN the wait before the next attempt ends
+    THEN no further deployment is asked for`, async () => {
+  const { code, calls } = await deploy([{ status: 500, body: {} }], [], {
+    abort: 'retrying',
+    pollInterval: '100',
+    cancelDelay: 600,
+  });
+
+  assert.equal(code, 1);
+  assert.equal(
+    calls.filter(({ url }) => url === '/repos/o/r/pages/deployments').length,
+    1,
+  );
+});
+
+test(`GIVEN GitHub is slow to answer the create request
+    WHEN the workflow run is cancelled
+    THEN it stops waiting and cancels by the commit`, async () => {
+  const { code, calls } = await deploy([created], [], {
+    abort: 'create',
+    abortWait: '20',
+  });
+
+  assert.equal(code, 1);
+  assert.ok(
+    calls.some(({ url }) => url === '/repos/o/r/pages/deployments/abc/cancel'),
   );
 });
