@@ -2,6 +2,7 @@ import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import {
+  DefaultTranspiler,
   FunctionalTranspiler,
   getFunctionArgs,
   TRANSLOCO_TRANSPILER,
@@ -71,6 +72,34 @@ describe('TranslocoTranspiler', () => {
 
   describe('FunctionalTranspiler', () => {
     withDefaultBehaviorTests(functionTranspilerFactory());
+  });
+
+  describe('DefaultTranspiler with an overridden matcher', () => {
+    it(`GIVEN a transpiler that reuses one global matcher
+        WHEN transpiling a string with key references and params
+        THEN should replace all placeholders`, () => {
+      class CachedMatcherTranspiler extends DefaultTranspiler {
+        private matcher = /{{([^{}]*?)}}/g;
+
+        protected override get interpolationMatcher() {
+          return this.matcher;
+        }
+      }
+      const transpiler = TestBed.configureTestingModule({
+        providers: [
+          provideTransloco({ config: defaultConfig }),
+          provideTranslocoTranspiler(CachedMatcherTranspiler),
+        ],
+      }).inject(TRANSLOCO_TRANSPILER);
+
+      const parsed = transpiler.transpile(
+        getTranspilerParams('{{ long }}{{ name }}{{ greeting }}{{ name }}', {
+          params: { long: '', name: 'a' },
+          translation: { greeting: ' {{ name }} ' },
+        }),
+      );
+      expect(parsed).toEqual('a a a');
+    });
   });
 
   describe('FunctionalTranspiler', () => {
@@ -215,6 +244,17 @@ describe('TranslocoTranspiler', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+
+    it(`GIVEN a function argument with a param whose value is its own placeholder
+        WHEN transpiling the function call
+        THEN should render the param value literally`, () => {
+      const parsed = transpiler.transpile(
+        getTranspilerParams('[[ returnSecondParam(noop, {{ value }}) ]]', {
+          params: { value: '{{ value }}' },
+        }),
+      );
+      expect(parsed).toEqual('{{ value }}');
     });
 
     describe('getFunctionArgs', () => {
@@ -452,6 +492,196 @@ describe('TranslocoTranspiler', () => {
             }),
           ),
         ).toEqual('Hello a b c d');
+      });
+
+      describe('Literal param values', () => {
+        const greeting = `Hello ${wrapParam('name')}`;
+
+        it.each([
+          ['its own placeholder', wrapParam('name'), wrapParam('name')],
+          [
+            'its own placeholder without spaces',
+            `${start}name${end}`,
+            `${start}name${end}`,
+          ],
+          [
+            'an array holding its own placeholder',
+            [wrapParam('name')],
+            wrapParam('name'),
+          ],
+        ])(
+          `GIVEN a param whose value is %s
+          WHEN transpiling a string that uses the param
+          THEN should render the value literally`,
+          (_, name, expected) => {
+            const parsed = transpiler.transpile(
+              getTranspilerParams(greeting, { params: { name } }),
+            );
+            expect(parsed).toEqual(`Hello ${expected}`);
+          },
+        );
+
+        it(`GIVEN two params whose values are each other's placeholder
+          WHEN transpiling a string that uses both params
+          THEN should render both values literally`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(`${wrapParam('a')} and ${wrapParam('b')}`, {
+              params: { a: wrapParam('b'), b: wrapParam('a') },
+            }),
+          );
+          expect(parsed).toEqual(`${wrapParam('b')} and ${wrapParam('a')}`);
+        });
+
+        it(`GIVEN a dynamic key whose inner param value is its own placeholder
+          WHEN transpiling a string that uses the dynamic key
+          THEN should look up the literal key and render an empty string`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(
+              `Hello ${wrapParam(`a${wrapParam('name')}`)}!`,
+              {
+                params: { name: wrapParam('name') },
+                translation: { a: 'A' },
+              },
+            ),
+          );
+          expect(parsed).toEqual('Hello !');
+        });
+
+        it.each([
+          ['the placeholder of another key', wrapParam('other.key')],
+          ['an unknown placeholder', `a ${wrapParam('nope')} b`],
+          ['the placeholder of a built-in member', wrapParam('constructor')],
+          ['a replacement pattern', "$& $1 $$ $` $'"],
+        ])(
+          `GIVEN a param whose value contains %s
+          WHEN transpiling a string that uses the param
+          THEN should render the value literally`,
+          (_, name) => {
+            const parsed = transpiler.transpile(
+              getTranspilerParams(greeting, {
+                params: { name },
+                translation: { 'other.key': 'Other' },
+              }),
+            );
+            expect(parsed).toEqual(`Hello ${name}`);
+          },
+        );
+
+        it(`GIVEN a referenced translation that uses a param containing a placeholder
+          WHEN transpiling a string that references the translation
+          THEN should render the param value literally`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(`${wrapParam('greeting')}!`, {
+              params: { name: wrapParam('other') },
+              translation: { greeting, other: 'Other' },
+            }),
+          );
+          expect(parsed).toEqual(`Hello ${wrapParam('other')}!`);
+        });
+
+        it(`GIVEN two params whose values form a placeholder when joined
+          WHEN transpiling a string that uses them next to each other
+          THEN should render both values literally`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(`${wrapParam('a')}${wrapParam('b')}`, {
+              params: { a: `${start} na`, b: `me ${end}`, name: 'World' },
+            }),
+          );
+          expect(parsed).toEqual(wrapParam('name'));
+        });
+
+        it(`GIVEN params whose values are a lone delimiter
+          WHEN transpiling a string with text that would complete the placeholder
+          THEN should render the values literally`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(
+              `${wrapParam('open')} name ${end}, ${start} name ${wrapParam('close')}`,
+              { params: { open: start, close: end, name: 'World' } },
+            ),
+          );
+          expect(parsed).toEqual(`${wrapParam('name')}, ${wrapParam('name')}`);
+        });
+
+        it(`GIVEN a key that is made of text and a param
+          WHEN transpiling a string that references the key
+          THEN should resolve the param first and then the key`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(
+              `${wrapParam(`common.action.${wrapParam('action')}`)} it`,
+              {
+                params: { action: 'save' },
+                translation: { 'common.action.save': 'Save' },
+              },
+            ),
+          );
+          expect(parsed).toEqual('Save it');
+        });
+      });
+
+      describe('Built-in object members', () => {
+        it.each(['constructor', 'toString', '__proto__', 'user.constructor'])(
+          `GIVEN no param or translation named %s
+          WHEN transpiling a string that references it
+          THEN should render an empty string`,
+          (name) => {
+            const parsed = transpiler.transpile(
+              getTranspilerParams(`Value: ${wrapParam(name)}`, {
+                params: { user: { name: 'World' } },
+              }),
+            );
+            expect(parsed).toEqual('Value: ');
+          },
+        );
+
+        it(`GIVEN a param and a translation named after built-in members
+          WHEN transpiling a string that references them
+          THEN should render their values`, () => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(
+              `${wrapParam('constructor')} ${wrapParam('toString')}`,
+              {
+                params: { constructor: 'param' },
+                translation: { toString: 'key' },
+              },
+            ),
+          );
+          expect(parsed).toEqual('param key');
+        });
+
+        it(`GIVEN a class instance param with a getter
+          WHEN transpiling a string that references the getter
+          THEN should render the getter's value`, () => {
+          class User {
+            get fullName() {
+              return 'Ada Lovelace';
+            }
+          }
+
+          const parsed = transpiler.transpile(
+            getTranspilerParams(`Hello ${wrapParam('user.fullName')}`, {
+              params: { user: new User() },
+            }),
+          );
+          expect(parsed).toEqual('Hello Ada Lovelace');
+        });
+
+        it.each([
+          ['null', null],
+          ['undefined', undefined],
+          ['a number', 1],
+        ])(
+          `GIVEN a param that is %s
+          WHEN transpiling a string that references a path inside it
+          THEN should render an empty string`,
+          (_, user) => {
+            const parsed = transpiler.transpile(
+              getTranspilerParams(`Hello ${wrapParam('user.address.city')}`, {
+                params: { user },
+              }),
+            );
+            expect(parsed).toEqual('Hello ');
+          },
+        );
       });
 
       describe('Objects', () => {

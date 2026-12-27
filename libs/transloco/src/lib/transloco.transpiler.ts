@@ -4,7 +4,7 @@ import { isDefined, isObject, isString } from '@jsverse/utils';
 import { Translation } from './transloco.types';
 import { injectTranslocoConfig, TranslocoConfig } from './transloco.config';
 import { HashMap } from './utils/type.utils';
-import { getValue, setValue } from './utils/object.utils';
+import { getValue, hasOwn, setValue } from './utils/object.utils';
 import {
   formatTranslocoError,
   TranslocoErrorCode,
@@ -43,30 +43,41 @@ export class DefaultTranspiler implements TranslocoTranspiler {
 
   transpile({ value, params = {}, translation, key }: TranspileParams): any {
     if (isString(value)) {
-      let paramMatch: RegExpExecArray | null;
+      const matcher = this.interpolationMatcher;
       let parsedValue = value;
+      // Same length as `parsedValue`, with all inserted text blanked out. Matching
+      // on it keeps inserted text literal, while a placeholder that encloses it
+      // (a dynamic key such as `{{ a{{ b }} }}`) is still found.
+      let mask = value;
+      let paramMatch: RegExpExecArray | null;
 
-      while (
-        (paramMatch = this.interpolationMatcher.exec(parsedValue)) !== null
-      ) {
-        const [match, paramValue] = paramMatch;
-        parsedValue = parsedValue.replace(match, () => {
-          const match = paramValue.trim();
+      while ((paramMatch = execFromStart(matcher, mask)) !== null) {
+        const [match, maskedName] = paramMatch;
+        const start = paramMatch.index;
+        const end = start + match.length;
+        const nameStart = start + match.indexOf(maskedName);
+        const name = parsedValue
+          .slice(nameStart, nameStart + maskedName.length)
+          .trim();
 
-          const param = getValue(params, match);
-          if (isDefined(param)) {
-            return param;
-          }
+        let replacement = getValue(params, name);
+        if (!isDefined(replacement)) {
+          replacement =
+            hasOwn(translation, name) && isDefined(translation[name])
+              ? this.transpile({
+                  params,
+                  translation,
+                  key,
+                  value: translation[name],
+                })
+              : '';
+        }
 
-          return isDefined(translation[match])
-            ? this.transpile({
-                params,
-                translation,
-                key,
-                value: translation[match],
-              })
-            : '';
-        });
+        const text = `${replacement}`;
+        parsedValue =
+          parsedValue.slice(0, start) + text + parsedValue.slice(end);
+        mask =
+          mask.slice(0, start) + '\0'.repeat(text.length) + mask.slice(end);
       }
 
       return parsedValue;
@@ -144,6 +155,13 @@ export class DefaultTranspiler implements TranslocoTranspiler {
       }),
     );
   }
+}
+
+/** A custom matcher may be a shared global RegExp, which keeps its `lastIndex`. */
+function execFromStart(matcher: RegExp, text: string): RegExpExecArray | null {
+  matcher.lastIndex = 0;
+
+  return matcher.exec(text);
 }
 
 function resolveMatcher(config: TranslocoConfig): RegExp {
