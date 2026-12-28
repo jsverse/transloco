@@ -85,6 +85,21 @@ describe('transloco-validator', () => {
     );
   });
 
+  it('matches translator comments by last key segment like optimize', () => {
+    const file = write(
+      'en.json',
+      JSON.stringify({
+        comment: 'Use } carefully',
+        home: { comment: 'Use } carefully', title: 'Hello {{ name }}' },
+        'section.comment': { title: 'Hello {' },
+      }),
+    );
+
+    expect(() => validateFiles([file], true)).toThrow(
+      `Found unbalanced curly braces: ["section.comment"].title (${file})`,
+    );
+  });
+
   it(`GIVEN a translation with a missing opening curly brace
       WHEN it is validated
       THEN it throws naming the key and the file`, () => {

@@ -98,7 +98,11 @@ function findUnbalancedBraces(
 
   if (value !== null && typeof value === 'object') {
     for (const [key, nested] of Object.entries(value)) {
-      if (key.endsWith('.comment')) {
+      // Match `transloco optimize`: a translator comment is a string leaf
+      // whose last key segment is `comment` (e.g. `k.comment`, nested or
+      // top-level `comment`). An object under such a key still contains
+      // real translations below it, so it is not skipped.
+      if (typeof nested === 'string' && key.split('.').pop() === 'comment') {
         continue;
       }
       findUnbalancedBraces(nested, [...segments, key], out);
