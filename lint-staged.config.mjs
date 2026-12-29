@@ -11,7 +11,7 @@ export default {
     return [
       ...(manifests.length
         ? [
-            `eslint -c eslint.package-json.config.mjs --no-warn-ignored --fix ${quote(manifests)}`,
+            `eslint --config eslint.package-json.config.mjs --no-warn-ignored --fix ${quote(manifests)}`,
           ]
         : []),
       `prettier --write ${quote(files)}`,
