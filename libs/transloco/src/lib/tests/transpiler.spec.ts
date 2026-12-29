@@ -69,6 +69,59 @@ describe('TranslocoTranspiler', () => {
     );
   });
 
+  describe('DefaultTranspiler with regex metacharacters in custom interpolation', () => {
+    it.each<[string, string]>([
+      ['${', '}'],
+      ['[[', ']]'],
+      ['((', '))'],
+      ['<.*>', '</.*>'],
+    ])(
+      `GIVEN custom interpolation markers %s/%s
+       WHEN transpiling a string with an interpolation parameter
+       THEN should replace the placeholder with the parameter value`,
+      (start, end) => {
+        const transpiler = transpilerFactory(
+          translocoConfig({ interpolation: [start, end] }),
+        )();
+        const parsed = transpiler.transpile(
+          getTranspilerParams(`Hello ${start} user.name ${end}`, {
+            params: { 'user.name': 'World' },
+          }),
+        );
+
+        expect(parsed).toEqual('Hello World');
+      },
+    );
+
+    it(`GIVEN overlapping start markers in default interpolation
+       WHEN transpiling a placeholder surrounded by marker characters
+       THEN should preserve the outer characters and replace the inner placeholder`, () => {
+      const transpiler = transpilerFactory()();
+      const parsed = transpiler.transpile(
+        getTranspilerParams('{{{name}}}', {
+          params: { name: 'World' },
+        }),
+      );
+
+      expect(parsed).toEqual('{World}');
+    });
+
+    it(`GIVEN an empty start marker
+       WHEN transpiling a placeholder terminated by the end marker
+       THEN should replace the placeholder with the parameter value`, () => {
+      const transpiler = transpilerFactory(
+        translocoConfig({ interpolation: ['', '}}'] }),
+      )();
+      const parsed = transpiler.transpile(
+        getTranspilerParams('name}}', {
+          params: { name: 'World' },
+        }),
+      );
+
+      expect(parsed).toEqual('World');
+    });
+  });
+
   describe('FunctionalTranspiler', () => {
     withDefaultBehaviorTests(functionTranspilerFactory());
   });
