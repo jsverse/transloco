@@ -1,10 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import nodePath from 'node:path';
 
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+import { setConfig } from '../config';
 import { compareKeysToFiles } from '../keys-detective/compare-keys-to-files';
 import { buildTable } from '../keys-detective/build-table';
 import { normalizedGlob } from '../utils/normalize-glob-path';
 import { readFile, writeFile } from '../utils/file.utils';
 import { getTranslationFilesPath } from '../keys-detective/get-translation-files-path';
+import { getCurrentTranslation } from '../keys-builder/utils/get-current-translation';
+import { Config } from '../types';
 
 vi.mock('../utils/logger', () => ({
   getLogger: () => ({
@@ -297,5 +304,79 @@ describe('compareKeysToFiles', () => {
       '/tmp/libs/ui/i18n/es.json',
       { parse: true },
     );
+  });
+
+  describe('when the file format is pot', () => {
+    let i18nDir: string;
+    let enPath: string;
+
+    const writePot = (entries: Record<string, string>) =>
+      fs.writeFileSync(
+        enPath,
+        `msgid ""\nmsgstr ""\n\n${Object.entries(entries)
+          .map(([msgid, msgstr]) => `msgid "${msgid}"\nmsgstr "${msgstr}"\n`)
+          .join('\n')}`,
+      );
+
+    beforeEach(() => {
+      i18nDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'find-pot-'));
+      enPath = nodePath.join(i18nDir, 'en.pot');
+      setConfig({ unflat: false, sort: false } as Config);
+      mockGetTranslationFilesPath.mockReturnValue([enPath]);
+      mockNormalizedGlob.mockReturnValue([enPath]);
+    });
+
+    afterEach(() => {
+      fs.rmSync(i18nDir, { recursive: true, force: true });
+    });
+
+    it(`GIVEN a pot translation file
+        WHEN the keys are compared
+        THEN its msgids are compared to the extracted keys`, () => {
+      writePot({ key: 'value', extra: 'unused' });
+
+      compareKeysToFiles({
+        scopeToKeys: { __global: { key: 'value', newKey: 'new' } },
+        translationsPath: i18nDir,
+        addMissingKeys: false,
+        emitErrorOnExtraKeys: false,
+        fileFormat: 'pot',
+        unflat: false,
+      });
+
+      expect(mockReadFile).not.toHaveBeenCalled();
+      expect(mockBuildTable).toHaveBeenCalledWith(
+        expect.objectContaining({
+          langs: ['en'],
+          diffsPerLang: {
+            en: {
+              missing: [expect.objectContaining({ path: ['newKey'] })],
+              extra: [expect.objectContaining({ path: ['extra'] })],
+            },
+          },
+        }),
+      );
+    });
+
+    it(`GIVEN a pot translation file with missing keys
+        WHEN the missing keys are added
+        THEN the file is written back as pot with the existing translations kept`, () => {
+      writePot({ key: 'translated' });
+
+      compareKeysToFiles({
+        scopeToKeys: { __global: { key: 'value', 'a.b': 'new' } },
+        translationsPath: i18nDir,
+        addMissingKeys: true,
+        emitErrorOnExtraKeys: false,
+        fileFormat: 'pot',
+        unflat: false,
+      });
+
+      expect(mockWriteFile).not.toHaveBeenCalled();
+      expect(fs.readFileSync(enPath, 'utf8')).toContain('msgid "a.b"');
+      expect(
+        getCurrentTranslation({ path: enPath, fileFormat: 'pot' }),
+      ).toEqual({ key: 'translated', 'a.b': 'new' });
+    });
   });
 });

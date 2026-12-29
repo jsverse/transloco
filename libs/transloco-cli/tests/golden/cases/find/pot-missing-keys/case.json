@@ -1,0 +1,20 @@
+{
+  "description": "GIVEN an en.pot missing two keys next to a complete es.pot WHEN the keys are searched with --file-format pot THEN the summary lists the missing keys of en alone, nothing is written and it exits with 1",
+  "args": [
+    "find",
+    "--input",
+    "src",
+    "--translations-path",
+    "i18n",
+    "--file-format",
+    "pot"
+  ],
+  "exitCode": 1,
+  "fixtures": {
+    "src": "findMissingKeys/add-missing-keys/src"
+  },
+  "stdoutIncludes": [
+    "File Name Missing Keys Extra Keys",
+    "en '4' --\n'c.d'"
+  ]
+}

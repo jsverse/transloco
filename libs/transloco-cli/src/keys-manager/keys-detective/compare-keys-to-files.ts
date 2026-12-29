@@ -1,5 +1,9 @@
+import { writeFileSync } from 'node:fs';
+
 import { flatten, unflatten } from 'flat';
 
+import { createTranslation } from '../keys-builder/utils/create-translation';
+import { getCurrentTranslation } from '../keys-builder/utils/get-current-translation';
 import { messages } from '../messages';
 import { Config, ScopeMap } from '../types';
 import { readFile, writeFile } from '../utils/file.utils';
@@ -116,7 +120,10 @@ export function compareKeysToFiles({
         translationsPath: baseFilesPath,
         fileFormat,
       });
-      const translation = readFile(filePath, { parse: true });
+      const translation =
+        fileFormat === 'json'
+          ? readFile(filePath, { parse: true })
+          : getCurrentTranslation({ path: filePath, fileFormat });
       // We always build the keys flatten, so we need to make sure we compare to a flat file
       const flat = flatten<Record<string, any>, Record<string, string>>(
         translation,
@@ -139,7 +146,21 @@ export function compareKeysToFiles({
           for (const diff of missing) {
             translation[diff.path[0]] = diff.rhs;
           }
-          writeFile(filePath, unflat ? unflatten(translation) : translation);
+          if (fileFormat === 'json') {
+            writeFile(filePath, unflat ? unflatten(translation) : translation);
+          } else {
+            writeFileSync(
+              filePath,
+              createTranslation({
+                currentTranslation: {},
+                translation,
+                replace: true,
+                removeExtraKeys: false,
+                fileFormat,
+              }),
+              { encoding: 'utf-8' },
+            );
+          }
         }
       }
     }
