@@ -29,7 +29,7 @@
     "pluralization"
   ],
   "dependencies": {
-    "@messageformat/core": "3.4.0",
+    "@messageformat/core": "3.4.1",
     "tslib": "^2.8.1"
   },
   "peerDependencies": {
