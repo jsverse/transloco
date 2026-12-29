@@ -2,7 +2,8 @@ import { Formats, IntlMessageFormat, Options } from 'intl-messageformat';
 
 import { IMFLocale } from './intlmessageformat.config';
 import {
-  hasPlaceholderMarker,
+  guardTagApostrophes,
+  hasMarker,
   resolvePlaceholderMarkers,
 } from './intlmessageformat.placeholders';
 
@@ -20,9 +21,10 @@ export function defaultFactory(
   opts?: Options,
 ): IMFCompiler {
   return (message) => {
-    const parsed = new IntlMessageFormat(message, locales, formats, opts);
+    const source = opts?.ignoreTag ? guardTagApostrophes(message) : message;
+    const parsed = new IntlMessageFormat(source, locales, formats, opts);
 
-    return hasPlaceholderMarker(message)
+    return hasMarker(source)
       ? new IntlMessageFormat(
           resolvePlaceholderMarkers(parsed.getAst()),
           locales,

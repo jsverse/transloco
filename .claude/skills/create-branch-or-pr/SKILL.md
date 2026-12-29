@@ -77,7 +77,7 @@ node -p "require('./changelog.config.js').scopes.filter(Boolean).join(', ')"
 ```
 
 At the time of writing that yields: `transloco` (core, no suffix), `keys-manager`,
-`locale`, `messageformat`, `optimize`, `persist-lang`, `persist-translations`,
+`locale`, `messageformat`, `intlmessageformat`, `optimize`, `persist-lang`, `persist-translations`,
 `preload-langs`, `scoped-libs`, `utils`, `validator`, `schematics`. If the command
 output differs, the command wins.
 

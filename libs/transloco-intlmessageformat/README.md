@@ -35,15 +35,18 @@ provideTranslocoIntlMessageFormat({
 });
 ```
 
-| Option        | Default         | Description                                                                |
-| ------------- | --------------- | -------------------------------------------------------------------------- |
-| `locales`     | active language | Locale(s) used for plural rules and number/date formatting                 |
-| `formats`     | -               | Custom named `number`, `date` and `time` formats                           |
-| `opts`        | -               | Options passed to `IntlMessageFormat`                                      |
-| `enableCache` | `true`          | Reuse the parsed message for every translation with the same source string |
+| Option        | Default       | Description                                                                                                                           |
+| ------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `locales`     | `defaultLang` | Locale(s) used for plural rules and number/date formatting until the first language change, which sets the locale to the new language |
+| `formats`     | -             | Custom named `number`, `date` and `time` formats                                                                                      |
+| `opts`        | -             | Options passed to `IntlMessageFormat`                                                                                                 |
+| `enableCache` | `true`        | Reuse the parsed message for every translation with the same source string                                                            |
 
 ## Differences from `@jsverse/transloco-messageformat`
 
 - Custom formatters (`customFormatters`) are not supported, use `formats` instead.
+- A param that a message refers to but is not passed throws an error instead of rendering `undefined`.
+- `{{ }}` interpolation is resolved in the text of a message only, not inside the ICU syntax itself, such as an argument name, a `select` key or a number style.
+- `#` inside a `select` nested in a `plural` is kept as text, use the argument instead, for example `{count}`.
 - A plural category that does not exist in the active locale is ignored instead of throwing.
 - `ignoreTag` defaults to `true`, so HTML in a translation is kept as text. Set `opts.ignoreTag` to `false` to use FormatJS rich text formatting.

@@ -331,6 +331,91 @@ describe('IntlMessageFormatTranspiler', () => {
     ).toBe('Hello **Transloco**');
   });
 
+  it.each([
+    ['a boolean', true, 'Value: true!'],
+    ['an array', [1, 2], 'Value: 1,2!'],
+    ['a date', new Date(0), `Value: ${new Date(0)}!`],
+    ['undefined', undefined, 'Value: !'],
+  ])(
+    `GIVEN an ICU argument
+      WHEN transpiling with %s as its param
+      THEN returns a string`,
+    (_type, param, expected) => {
+      const transpiler = getTranspiler();
+
+      expect(
+        transpiler.transpile(
+          getTranspilerParams('Value: {param}!', { params: { param } }),
+        ),
+      ).toBe(expected);
+    },
+  );
+
+  it(`GIVEN a message that is only an ICU argument
+      WHEN transpiling with a boolean param
+      THEN returns a string`, () => {
+    const transpiler = getTranspiler();
+
+    expect(
+      transpiler.transpile(
+        getTranspilerParams('{param}', { params: { param: true } }),
+      ),
+    ).toBe('true');
+  });
+
+  it(`GIVEN a translation object
+      WHEN transpiling with null params
+      THEN returns the object unchanged`, () => {
+    const transpiler = getTranspiler();
+    const value = { title: 'Hello {name}' };
+
+    expect(
+      transpiler.transpile({
+        ...getTranspilerParams(value),
+        params: null as unknown as undefined,
+      }),
+    ).toEqual(value);
+  });
+
+  it.each([
+    ["dans l'<b>app</b> {name}", "dans l'<b>app</b> Ada"],
+    ["l'<b>{{ name }}</b>", "l'<b>Ada</b>"],
+    ["'{x}'<b>{name}</b>", '{x}<b>Ada</b>'],
+    [
+      "{n, plural, one {l'<b>#</b>} other {d'<b>#</b>}} {name}",
+      "l'<b>1</b> Ada",
+    ],
+  ])(
+    `GIVEN a message with an apostrophe before HTML: %s
+      WHEN transpiling with the default options
+      THEN keeps the apostrophe as text and formats the params`,
+    (message, expected) => {
+      const transpiler = getTranspiler();
+
+      expect(
+        transpiler.transpile(
+          getTranspilerParams(message, { params: { name: 'Ada', n: 1 } }),
+        ),
+      ).toBe(expected);
+    },
+  );
+
+  it(`GIVEN language ids that separate the region with an underscore
+      WHEN transpiling
+      THEN formats with the matching locale`, () => {
+    const transpiler = getTranspiler(
+      undefined,
+      translocoConfig({ defaultLang: 'en_US' }),
+    );
+    const message = getTranspilerParams('{n, number}', { params: { n: 1.5 } });
+
+    expect(transpiler.transpile(message)).toBe('1.5');
+    transpiler.onLangChanged('de_DE');
+    expect(transpiler.transpile(message)).toBe('1,5');
+    transpiler.setLocale(['pt_BR', 'en']);
+    expect(transpiler.transpile(message)).toBe('1,5');
+  });
+
   it(`GIVEN transpiler with cache enabled
       WHEN transpiling the same message with different params
       THEN parses the message once and formats each params set`, () => {

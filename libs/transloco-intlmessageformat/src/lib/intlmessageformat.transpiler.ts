@@ -41,7 +41,7 @@ export class IntlMessageFormatTranspiler extends DefaultTranspiler {
     this.formats = formats;
     this.opts = { ignoreTag: true, ...opts };
     this.imfFactory = enableCache ? cachedFactory : defaultFactory;
-    this.compile = this.imfFactory(locales, this.formats, this.opts);
+    this.compile = this.createCompiler(locales);
   }
 
   transpile({ value, params = {}, translation, key }: TranspileParams): any {
@@ -54,6 +54,10 @@ export class IntlMessageFormatTranspiler extends DefaultTranspiler {
     }
 
     if (isObject(value)) {
+      if (!params) {
+        return value;
+      }
+
       return this.handleObject({
         value: value as Record<string, unknown>,
         params,
@@ -74,7 +78,11 @@ export class IntlMessageFormatTranspiler extends DefaultTranspiler {
   }
 
   setLocale(locale: IMFLocale) {
-    this.compile = this.imfFactory(locale, this.formats, this.opts);
+    this.compile = this.createCompiler(locale);
+  }
+
+  private createCompiler(locale: IMFLocale) {
+    return this.imfFactory(toBcp47(locale), this.formats, this.opts);
   }
 
   private format({
@@ -102,6 +110,16 @@ export class IntlMessageFormatTranspiler extends DefaultTranspiler {
       },
     );
 
-    return this.compile(message).format(values);
+    const formatted = this.compile(message).format(values);
+
+    // Params such as booleans and dates are returned as separate parts.
+    return Array.isArray(formatted) ? formatted.join('') : String(formatted);
   }
+}
+
+/** Language ids such as `en_US` are common, but `Intl` rejects them. */
+function toBcp47(locale: IMFLocale): IMFLocale {
+  return isString(locale)
+    ? locale.replaceAll('_', '-')
+    : locale?.map((item) => item.replaceAll('_', '-'));
 }
