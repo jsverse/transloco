@@ -1,66 +1,61 @@
-# Locale L10N (`@jsverse/transloco-locale`)
+# Locale (`@jsverse/transloco-locale`)
 
-Adds localization (l10n) formatting on top of Transloco's translation (i18n) system, using native `Intl` APIs.
+Formats dates, numbers, currencies and percentages for the active locale with the native `Intl` APIs. Every option: [Locale L10N](https://jsverse.gitbook.io/transloco/plugins-and-extensions/locale-l10n).
 
 ## Setup
 
 ```typescript
-// app.config.ts (standalone)
-providers: [provideTranslocoLocale(), ...]
+import { provideTranslocoLocale } from '@jsverse/transloco-locale';
+
+// root providers, next to provideTransloco()
+provideTranslocoLocale({
+  langToLocaleMapping: { en: 'en-US', es: 'es-ES' },
+});
 ```
 
-For NgModule apps, provide it (and import `TranslocoLocaleModule` if using the module form) in `TranslocoRootModule`.
+Import the pipe (`TranslocoDatePipe`, `TranslocoCurrencyPipe`, `TranslocoDecimalPipe`, `TranslocoPercentPipe`) in each standalone component that uses it. In an NgModule app, import `TranslocoLocaleModule` in **every module that uses the pipes**. It only re-exports them, so importing it in `TranslocoRootModule` alone doesn't make them available elsewhere.
 
 ## Pipes
 
 ```html
-<span>{{ date | translocoDate }}</span>
-<span
-  >{{ date | translocoDate: { dateStyle: 'medium', timeStyle: 'medium' }
-  }}</span
->
-<span>{{ date | translocoDate: { timeZone: 'UTC', timeStyle: 'full' } }}</span>
+<span>{{ date | translocoDate: { dateStyle: 'medium', timeStyle: 'short' } }}</span>
+<span>{{ total | translocoDecimal: { maximumFractionDigits: 1 } }}</span>
+<span>{{ ratio | translocoPercent }}</span>
 
-<span>{{ 1000000 | translocoCurrency }}</span>
-<span>{{ 1000000 | translocoCurrency: 'name' }}</span>
-<span
-  >{{ 1000000 | translocoCurrency: 'symbol' : { minimumFractionDigits: 0 }
-  }}</span
->
-
-<span>{{ 1234567890 | translocoDecimal }}</span>
-<span>{{ 1234567890 | translocoDecimal: { useGrouping: false } }}</span>
-
-<span>{{ 1 | translocoPercent }}</span>
+<!-- display : Intl options : currency code -->
+<span>{{ price | translocoCurrency: 'symbol' : {} : 'EUR' }}</span>
 ```
 
-## Setting the locale (pick one)
+In TypeScript, inject `TranslocoLocaleService` and use `localizeDate()` / `localizeNumber()`.
 
-1. **Locale-specific file names** — `i18n/en-US.json`, `i18n/en-GB.json`; locale auto-derives from `langChanges$`.
-2. **Language→locale mapping**:
-   ```typescript
-   provideTranslocoLocale({
-     langToLocaleMapping: { en: 'en-US', es: 'es-ES' },
-   });
-   ```
-3. **Manual**: `inject(TranslocoLocaleService).setLocale('en-US')`.
+## Rules
 
-## Config
+- **Map plain language codes to a region.** The locale follows the active language. `en` alone is accepted but has no region, so the date format is whatever `Intl` picks and the currency falls back to `defaultCurrency`. Use `langToLocaleMapping`, or languages that are locales already (`en-US.json`).
+- **Pass the currency code for real amounts.** Without one, `translocoCurrency` takes the currency of the current locale, so switching language turns 10 USD into 10 EUR without converting it.
+- `setLocale()` lasts until the next language change, when a language that resolves to a locale takes over again. Call it for a locale the user picked separately from the language, and call it again after each change.
+- `localeConfig` sets default `Intl` options, `global` or `localeBased`. `localizeDate()` doesn't apply its date defaults, unlike the `translocoDate` pipe, so pass the options explicitly.
+
+## Overriding the format in one component
+
+Provide the token. `provideTranslocoLocaleConfig()` returns environment providers, which a component's `providers` doesn't accept.
 
 ```typescript
-provideTranslocoLocale({
-  localeConfig: { global: { date: { dateStyle: 'long', timeStyle: 'long' } } },
-});
+import { TRANSLOCO_LOCALE_CONFIG } from '@jsverse/transloco-locale';
+
+@Component({
+  providers: [
+    {
+      provide: TRANSLOCO_LOCALE_CONFIG,
+      useValue: { global: { date: { dateStyle: 'long' } } },
+    },
+  ],
+})
 ```
 
-Component-level override: `providers: [provideTranslocoLocaleConfig(localeConfig)]`.
+This replaces the root `localeConfig` instead of merging with it, and affects only the pipes. `TranslocoLocaleService` is a root service and keeps the root config.
 
-## Service API
+## Custom transformers
 
-`TranslocoLocaleService`: `localeChanges$`, `localizeDate()`, `localizeNumber()`, `setLocale()`, `getCurrencySymbol()`.
+To change the formatting itself, extend `DefaultDateTransformer` / `DefaultNumberTransformer` and register the class with `provideTranslocoDateTransformer()` / `provideTranslocoNumberTransformer()`, after `provideTranslocoLocale()`, which registers the defaults.
 
-## Custom transformers (advanced)
-
-Extend `DefaultDateTransformer` / `DefaultNumberTransformer` and register via `provideTranslocoDateTransformer(...)` / `provideTranslocoNumberTransformer(...)`.
-
-Anti-pattern: formatting dates/numbers with raw `Intl` calls or `DatePipe`/`CurrencyPipe` scattered through the app instead of centralizing via this plugin — you lose the locale auto-derivation from the active language.
+Anti-pattern: `DatePipe`, `CurrencyPipe` or raw `Intl` calls next to this plugin. They don't follow Transloco's active language.

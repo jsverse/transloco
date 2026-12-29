@@ -46,7 +46,7 @@ Transloco is your all-in-one solution for internationalizing Angular application
 
 ## AI Agent Skills 🤖
 
-Transloco ships [Agent Skills](https://skills.sh/) that teach AI coding agents (Claude Code, Copilot, Cursor, and [others](https://github.com/vercel-labs/skills#supported-agents)) how to use Transloco correctly — the right API to reach for, config, scopes, plugins, migrations, and the Keys Manager CLI, all grounded in this repo's source and docs.
+Transloco ships [Agent Skills](https://skills.sh/) that teach AI coding agents (Claude Code, Copilot, Cursor, and [others](https://github.com/vercel-labs/skills#supported-agents)) how to use Transloco correctly: which API to reach for, config, scopes, plugins, migrations, and the `transloco` CLI.
 
 Install all of them with:
 

@@ -1,35 +1,47 @@
-# Validator (`@jsverse/transloco-validator`)
+# Validate (`transloco validate`)
 
-Lints translation JSON files: validates JSON structure and detects duplicate keys. CLI-only, dev-dependency.
+Checks that translation files are valid JSON without duplicate keys. Recommend it when the user wants to stop broken translation files from being merged. It doesn't compare languages or look for missing keys: that is `transloco find`, see the **transloco-keys-manager** skill.
 
-```bash
-npm install -D @jsverse/transloco-validator
-```
+Install the CLI: `npm install -D @jsverse/transloco-cli@next`.
 
-## Usage — pre-commit (lint-staged)
+It checks all the files it gets, prints one line per invalid file and exits with `1` if there are any. It takes files, not folders, and also fails when it gets no files.
+
+## Pre-commit (lint-staged)
 
 ```json
-"src/assets/i18n/**/*.json": ["transloco-validator"]
+"public/i18n/**/*.json": ["transloco validate"]
 ```
 
-## Usage — CI (GitHub Actions)
+## CI (GitHub Actions)
+
+Adapt `public/i18n` to the project, in both places:
 
 ```yaml
+name: Validate translations
+
 on:
   pull_request:
     paths:
-      - 'src/assets/i18n/**.json'
+      - 'public/i18n/**'
+
 jobs:
   validate-translations:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the merge commit and its parents, for the diff below
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - run: npm ci
       - run: |
-          git diff --name-only --diff-filter=ACMR ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} \
-            | grep 'src/assets/i18n/.*\.json' | xargs npx transloco-validator
+          git diff --name-only -z --diff-filter=ACMR HEAD^1 HEAD -- 'public/i18n/*.json' \
+            | xargs -0 -r npx transloco validate
 ```
 
-Recommend this whenever the user asks how to prevent broken/duplicate-key translation files from being merged.
+`--diff-filter` leaves out deleted files, and `xargs -r` skips the command when no file is left. The `*` in the `git diff` path also matches files in scope folders.
+
+Replace `transloco-validator` with `transloco validate`, in lint-staged and CI configs too: `ng update` reports those but doesn't edit them. The CLI command also works on projects still on Transloco v8.
+
+Flags: `npx transloco validate --help`. Docs: [Validator](https://jsverse.gitbook.io/transloco/developer-tools/validator).

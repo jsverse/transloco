@@ -22,6 +22,10 @@ BREAKING_CHANGES.md
 # Vendored AI agent skill docs, not project source
 .claude/
 
+# Published AI agent skills; Prettier's markdown-embedded formatters mangle the
+# HTML and JSON snippets that agents copy from them
+/skills/**/*.md
+
 # Inputs and expected outputs of the CLI golden suite, compared byte for byte
 /libs/transloco-cli/tests/golden/cases
 

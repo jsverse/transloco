@@ -1,6 +1,6 @@
 ---
 name: transloco-migration
-description: Guides migrating an Angular project to Transloco from ngx-translate or Angular's built-in i18n, and upgrading between Transloco major versions (including the current v8-to-v9 breaking changes). Trigger when the user mentions ngx-translate, @angular/localize / i18n attributes, upgrading @jsverse/transloco, ng update for Transloco, or breaking changes / deprecated Transloco APIs.
+description: Guides migrating an Angular project to Transloco from ngx-translate or Angular's built-in i18n with the `transloco migrate` CLI commands, and upgrading between Transloco major versions (including the v8-to-v9 breaking changes and the move from the older tooling packages to the `transloco` CLI). Trigger when the user mentions ngx-translate, @angular/localize / i18n attributes, upgrading @jsverse/transloco, ng update for Transloco, or breaking changes / deprecated Transloco APIs.
 license: MIT
 metadata:
   author: Transloco maintainers
@@ -11,75 +11,95 @@ metadata:
 
 Use this skill for one-time transitional work, not everyday Transloco usage (see **transloco-core** for that).
 
-## 1. Always confirm the starting point first
+## 1. Confirm the starting point
 
-Before generating any migration code, check `package.json` for:
+Check `package.json` for `@ngx-translate/core`, `@angular/localize`, `@ngneat/transloco*` and `@jsverse/transloco*`, and for the Angular version, then pick the Transloco major from the compatibility table in **transloco-core**. Transloco v8 is the stable line and works on Angular 20 and later too; v9 is a prerelease (`next`) and needs Angular 20 or later. Use v9 only when the project has it or the user asks for it.
 
-- Currently installed `@ngx-translate/core`, `@angular/localize`, `@ngneat/transloco*`, or `@jsverse/transloco*` versions.
-- The installed Angular version, to know which Transloco major version is the valid migration target (see the compatibility table in **transloco-core**).
+For the unmaintained `@ngneat/transloco*` scope, replace the packages and imports with `@jsverse/transloco*`, then apply the [breaking changes](https://github.com/jsverse/transloco/blob/master/BREAKING_CHANGES.md) of every major crossed. It isn't only a rename: v7 also changed the transpiler and `setTranslationKey` signatures.
 
-If the project uses the old `@ngneat/transloco*` scope, treat that as a rename-only migration to `@jsverse/transloco*` (same API) before applying anything else below.
+## 2. Migrating from ngx-translate or Angular i18n
 
-## 2. Migrating from ngx-translate
+Both migrations rewrite files in place and don't set Transloco up, so follow this order.
 
-Prefer running the official schematic over manual find/replace:
+1. Commit all work.
+2. Set up Transloco. This writes the providers, the loader, the translation files and `transloco.config.ts`:
 
-```bash
-npm install -D @jsverse/transloco-schematics
-ng g @jsverse/transloco-schematics:ngx-migrate
-# Nx: nx g @jsverse/transloco-schematics:ngx-migrate
-```
+   ```bash
+   ng add @jsverse/transloco --langs en,es      # v8, stable
+   ng add @jsverse/transloco@next --langs en,es # v9
+   ```
 
-It recursively rewrites HTML/TS files. Key replacements it performs (validate matches when reviewing/writing manual patches too):
+   Pass `--ssr` for an SSR app, and `--project` in a workspace with several projects. For Nx, install the package and run `nx g @jsverse/transloco:ng-add`. Make sure the generated loader and `rootTranslationsPath` point to the folder that holds the app's translation files.
 
-| ngx-translate                                            | Transloco                                               |
-| -------------------------------------------------------- | ------------------------------------------------------- |
-| `'key' \| translate`                                     | `'key' \| transloco`                                    |
-| `'key' \| translate:{name:'x'}`                          | `'key' \| transloco:{name:'x'}`                         |
-| `[translate]="'HELLO'" [translateParams]="{...}"`        | `[transloco]="'HELLO'" [translocoParams]="{...}"`       |
-| `import { TranslateService } from '@ngx-translate/core'` | `import { TranslocoService } from '@jsverse/transloco'` |
-| `translateService.currentLang`                           | `translateService.getActiveLang()`                      |
-| `translateService.onLangChange`                          | `translateService.langChanges$`                         |
-| `translateService.use(...)`                              | `translateService.setActiveLang(...)`                   |
-| `translateService.instant(...)`                          | `translateService.translate(...)`                       |
-| `translateService.get(...)`                              | `translateService.selectTranslate(...).pipe(take(1))`   |
-| `translateService.stream(...)`                           | `translateService.selectTranslate(...)`                 |
-| `translateService.set(...)`                              | `translateService.setTranslation(...)`                  |
-| `TranslateModule.forChild({ loader: {...} })`            | `TranslocoModule`                                       |
+3. Install the CLI: `npm install -D @jsverse/transloco-cli@next`. It needs Node.js `^22.18.0 || >=24`.
+4. Run the migration (below) and go through everything it printed. It lists what it left alone with file and line.
+5. Review the diff, build, run the tests, and only then remove the old library, its providers and its loader.
 
-No direct equivalent (flag for manual handling, don't invent one): `currentLoader`, `addLangs()`, `getLangs()`, `reloadLang()`, `resetLang()`. `getBrowserLang()`/`getBrowserCultureLang()` exist in Transloco too, but as plain importable functions, not service methods.
+Don't rewrite files by hand or with find/replace before running the command. Use the commands below in place of the `ngx-migrate` and `ng-migrate` schematics, which are superseded.
 
-## 3. Migrating from Angular's built-in i18n (`@angular/localize`)
+**Angular below 20:** `migrate ngx-translate` runs there, but npm refuses to install the CLI next to an older `@angular/compiler`. Run it without installing: `npx @jsverse/transloco-cli@next migrate ngx-translate`. `migrate angular-i18n` parses templates with `@angular/compiler`, and the CLI only supports versions 20 to 22 of it, so upgrade Angular first.
+
+### ngx-translate
 
 ```bash
-npm install -D @jsverse/transloco-schematics
-ng g @jsverse/transloco-schematics:ng-migrate
+npx transloco migrate ngx-translate --input src/app
 ```
 
-- Extracts `i18n`/`i18n-<attr>` strings from HTML into a translations JSON file, converting the string to a kebab-case key (`"My sample string"` → `"my-sample-string"`).
-- `i18n="context|comment"` becomes a `.comment`-suffixed companion key (see transloco-core's comments-for-translators convention); `@@myId` custom IDs become the object's nested key.
-- Replaces `i18n`/`i18n-<attr>` directives with the `transloco` pipe.
+It migrates templates (inline ones too), imports, injections and service calls. Check by hand:
 
-## 4. Upgrading Transloco itself (v8 → v9)
+- Members without a counterpart stay in place and are reported: `set()`, `addLangs()`, `getLangs()`, `reloadLang()`, `resetLang()`, `currentLoader` and others. `set(key, value, lang)` is not `setTranslation(translation, lang)`; the closest call is `setTranslationKey(key, value, { lang })`. `getBrowserLang()` and `getBrowserCultureLang()` are functions exported by `@jsverse/transloco`, not service methods.
+- `getTranslation()` and `setTranslation()` exist in both libraries with different arguments, and are **not** reported.
+- `onLangChange` becomes `langChanges$`, which emits the language string, not an event. Handlers that read more than `event.lang` are reported.
+- Service calls in spec files are not migrated, only their imports and injections.
 
-v9 is currently alpha under the npm `next` tag (`@jsverse/transloco@next`). Confirm the user actually wants to move to alpha/v9 before applying this — otherwise stay on the current v8.x stable line.
+[Guide](https://jsverse.gitbook.io/transloco/migration-guides/migrate-from-ngx-translate)
+
+### Angular i18n
 
 ```bash
-ng update @jsverse/transloco --next   # or: nx migrate @jsverse/transloco@next && nx migrate --run-migrations
+npx transloco migrate angular-i18n --input src/app --langs en es
 ```
 
-The migration automates:
+It replaces marked texts in `.html` templates with the `transloco` pipe and adds them to one file per language. Existing keys in those files are kept.
 
-- Renaming the removed `translocoRead` input / `read` microsyntax key to `translocoPrefix` / `prefix` (in both external templates and inline `template` strings). It **skips and logs** templates that fail to parse, and any element setting both `prefix` and `translocoRead` where the prefix is a dynamic/interpolated expression (only the running app can tell whether it evaluates empty) — review those by hand.
-- Adding `provideGlobalTranslateFn()` to root providers wherever the standalone `translate()`/`translateObject()` functions are imported from `@jsverse/transloco` (detection is import-anchored, so a locally defined `translate` helper isn't mistaken for it). **The schematic has no SSR/MFE detection** — it adds the provider to every matching application project regardless. For SSR or multi-instance/micro-frontend apps, manually remove the generated provider afterwards and inject `TranslocoService` directly there instead.
-- Declaring/reporting new peer-dependency floors: `@angular/core >=20`, `rxjs ^6.5.3 || ^7.4.0` for Transloco/Locale/Messageformat; `@angular/core >=20` for Persist Lang/Persist Translations/Preload Langs; `@angular/compiler >=20` + `typescript >=5.8` for Keys Manager. `ng update` refuses to proceed if the workspace doesn't satisfy the Angular floor.
-- Reporting (not enforcing) the new **Node.js >=22** requirement for the CLI packages (`transloco-keys-manager`, `transloco-optimize`, `transloco-scoped-libs`, `transloco-utils`, `transloco-validator`).
-- `@jsverse/transloco-keys-manager` moves into the main `jsverse/transloco` monorepo and jumps straight to the shared `9.0.0` version line — its CLI/config are unchanged.
+- The key is the custom id as written, otherwise the text in kebab-case (`My sample string` gives `my-sample-string`).
+- A meaning (before the `|`) becomes the parent object, and a description becomes a `<key>.comment` entry next to the key, a note for translators that never needs to ship. `i18n="ctx|desc@@myId"` gives `{ "ctx": { "myId": "...", "myId.comment": "desc" } }`, read as `'ctx.myId' | transloco`.
+- Every language file gets the source text. The other languages still have to be translated, or filled from existing XLIFF files.
+- Add `TranslocoPipe` to the `imports` of every component whose template changed. The command doesn't touch TypeScript, so inline templates and `$localize` calls are left to you as well.
+- Marks it can't convert (nested elements, interpolations, ICU without an id) are reported.
 
-Full detail: see `BREAKING_CHANGES.md` and `docs/v9/migration-guides/migrate-to-v9.md` in this repository — treat those (and the actual source under `libs/*/src`) as authoritative over any other summary, including this file, if they ever disagree.
+[Guide](https://jsverse.gitbook.io/transloco/migration-guides/migrate-from-angulars-i18n)
 
-## Anti-patterns
+## 3. Upgrading Transloco v8 to v9
 
-- Don't hand-write ngx-translate/Angular-i18n replacements file-by-file when the schematics above exist — run them first, then hand-fix only what they flag.
-- Don't add `provideGlobalTranslateFn()` reflexively during a v9 upgrade without checking for SSR/micro-frontend setups first.
-- Don't upgrade to `@next`/v9 for a production app without the user explicitly asking for the alpha line.
+v9 is a prerelease on the `next` tag, so confirm that the user wants it. Upgrade Angular to 20 or later first, and commit.
+
+```bash
+ng update @jsverse/transloco --next
+```
+
+Don't use `nx migrate` for the prereleases: it silently skips the migration until 9.0.0 is stable. In an Nx workspace, wait for the stable release or apply the changes below by hand.
+
+**Applied automatically**
+
+- `translocoRead` becomes `translocoPrefix`, and the `read` microsyntax key becomes `prefix`, in external and inline templates.
+- `provideGlobalTranslateFn()` is added to applications that import the standalone `translate()` or `translateObject()`.
+- `marker` and `TranslocoGlobalConfig` are imported from `@jsverse/transloco`, `getGlobalConfig` from `@jsverse/transloco-cli`.
+- npm scripts that ran the older tools run `transloco extract`, `find`, `validate`, `optimize` or `scoped-libs`, and `@jsverse/transloco-cli` is added to `devDependencies`.
+
+**Reported, needs a follow-up by hand**
+
+- Templates that can't be parsed (skipped), and elements that set both `translocoRead` and a dynamic prefix: the read is **dropped**, so check that the prefix is never empty.
+- npm scripts it can't translate safely, and CI pipelines, git hooks, lint-staged configs, Dockerfiles, `project.json` and `angular.json` that run the older tools. These are never edited.
+- Superseded packages. They stay in `package.json`: remove them once nothing uses them.
+- References to the removed webpack plugins. Run `transloco extract` before the dev server, or `transloco scoped-libs --watch` next to it.
+- `extract` now writes to `rootTranslationsPath` instead of `<source root>/assets/i18n`, when the project has files in the old folder.
+- A Node.js version outside `^22.18.0 || >=24`, which the CLI needs.
+
+**Not handled by the migration**
+
+- **SSR:** keep `provideGlobalTranslateFn()`. It does nothing on the server, where `translate()` returns `''`, so use `TranslocoService` for text rendered there.
+- **Multi-instance micro-frontends:** remove `provideGlobalTranslateFn()` and inject `TranslocoService`. The function is shared, so the last application to start wins.
+- **Peer dependencies:** Angular 20 or later and rxjs `^6.5.3 || ^7.4.0`. `ng update` stops when they aren't met.
+
+[Migrate to v9](https://jsverse.gitbook.io/transloco/migration-guides/migrate-to-v9) · [Breaking changes](https://github.com/jsverse/transloco/blob/master/BREAKING_CHANGES.md), which wins if this file disagrees.

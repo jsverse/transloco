@@ -1,120 +1,127 @@
 ---
 name: transloco-keys-manager
-description: Automates Transloco translation key workflows using the Transloco Keys Manager (TKM) CLI - extracting keys used in code/templates into translation files, finding missing or unused (extra) keys across languages, and marking dynamic/computed keys for extraction. Trigger when the user wants to auto-generate translation JSON from source code, find missing or unused translation keys, or configure the extract/find CLI commands.
+description: Manages Transloco translation keys and files with the unified `transloco` CLI (`@jsverse/transloco-cli`) - extracting keys from code and templates into translation files, finding missing or unused keys, marking dynamic keys, joining and splitting scope files, and configuring transloco.config.ts. Trigger when the user wants to install or run the Transloco CLI, run `transloco extract`, `transloco find`, `transloco join`, `transloco split` or `transloco init`, generate translation JSON from source, find missing or unused translation keys, edit transloco.config.ts, or replace the older transloco-keys-manager package.
 license: MIT
 metadata:
   author: Transloco maintainers
   version: '1.0'
 ---
 
-# Transloco Keys Manager (TKM)
+# Transloco CLI and Keys Management
 
-CLI tool (`@jsverse/transloco-keys-manager`) that scans TypeScript/HTML for translation key usage and keeps translation JSON files in sync — use it instead of manually adding/removing keys across every language file. Requires Node.js `>=22`, `@angular/compiler >=20`, `typescript >=5.8` (v9+; as of v9 it lives in the main `jsverse/transloco` monorepo but its CLI/config are unchanged from v8).
+`@jsverse/transloco-cli` provides one `transloco` command for all of Transloco's tooling. This skill covers its key-related commands and the shared config file. For `validate`, `optimize` and `scoped-libs` see **transloco-plugins**, for `migrate` see **transloco-migration**.
 
 ## Setup
 
 ```bash
-npm install -D @jsverse/transloco-keys-manager
-# on Angular >=20 / Transloco v9 (still alpha): npm install -D @jsverse/transloco-keys-manager@next
+npm install -D @jsverse/transloco-cli@next # @next while v9 is a prerelease, `latest` is older
+npx transloco init                         # config, translation files and npm scripts
 ```
+
+- Requires Node.js `^22.18.0 || >=24`. `extract` and `find` also need `@angular/compiler >=20 <23` and `typescript >=5.8 <7`, so Angular 20 or later.
+- Install the package before using `npx transloco`: no npm package is called `transloco`.
+- `init` needs a terminal. Run it as an agent with `npx transloco init --yes --langs en es`, plus `--translations-path` when the default folder is not the one the loader reads. It refuses to overwrite an existing config, so after `ng add @jsverse/transloco`, which writes one, only add the scripts:
 
 ```json
 "scripts": {
-  "i18n:extract": "transloco-keys-manager extract",
-  "i18n:find": "transloco-keys-manager find"
+  "i18n:extract": "transloco extract",
+  "i18n:find": "transloco find"
 }
 ```
 
-Or via schematics: install `@jsverse/transloco-schematics` as a dev dependency, then run `ng g @jsverse/transloco-schematics:keys-manager` (choose CLI, Webpack plugin, or both). The schematic then installs `@jsverse/transloco-keys-manager` itself, unpinned — it always resolves the `latest` dist-tag regardless of which channel the schematic came from.
+- Run `npx transloco <command> --help` for the flags instead of guessing them. The CLI is strict: flags are kebab-case, unknown flags fail, and languages are separated by spaces (`--langs en es`, not `en,es`).
+- If a project uses `transloco-keys-manager extract` / `find`, replace them with `transloco extract` / `transloco find`. If it uses the `join`, `split` or `keys-manager` schematics, use `transloco join`, `transloco split` or `transloco init`.
 
-```bash
-npm install -D @jsverse/transloco-schematics
-ng g @jsverse/transloco-schematics:keys-manager
-```
+**Projects still on Transloco v8:** with Angular 20 or later the CLI works, but v8 has no `marker` export the CLI can read, so mark keys with comments (below), and the config type comes from `@jsverse/transloco-utils`. With Angular below 20, `extract` and `find` can't run: keep the installed `@jsverse/transloco-keys-manager` 8.x until the upgrade.
 
-On the v9/`next` line, install the schematic with the matching tag, then re-pin the keys-manager package the schematic installs (it doesn't know to use `@next` itself):
+## Global config (`transloco.config.ts`)
 
-```bash
-npm install -D @jsverse/transloco-schematics@next
-ng g @jsverse/transloco-schematics:keys-manager
-npm install -D @jsverse/transloco-keys-manager@next
-```
-
-## `extract` — generate/update translation files
-
-```bash
-npm run i18n:extract
-```
-
-Scans source for translation key usage and writes/updates the target translation JSON. It understands, out of the box:
-
-- Scopes declared via `provideTranslocoScope(...)` — extracts into the matching subfolder (e.g. `i18n/admin/en.json`).
-- Inline loaders — map them via `scopePathMap` in `transloco.config.ts` (see transloco-core's global config reference) so keys land in the right folder.
-- The `prefix` input — `t('title')` under `*transloco="let t; prefix: 'dashboard'"` extracts as `dashboard.title`.
-- Literal params — `t('key', {value: '123'})`; **dynamic param objects are not extracted** (`translocoService.translate('key', this.myParams)` won't be picked up).
-- Static ternaries in pipe/directive/attribute usage (`condition ? 'keyOne' : 'keyTwo' | transloco`).
-
-### Dynamic keys
-
-For computed keys the extractor can't statically resolve, add an extraction comment:
+Read by the CLI only. It is separate from the runtime `provideTransloco({ config })`: setting an option in one has no effect on the other.
 
 ```typescript
-// TypeScript — file must import from (or comment-reference) '@jsverse/transloco'
-/**
- * t(key.typeOne.postfix, key.typeTwo.postfix)
- */
-someMethod() {
-  translocoService.translate(`key.${type}.postfix`);
+import type { TranslocoGlobalConfig } from '@jsverse/transloco';
+
+const config: TranslocoGlobalConfig = {
+  rootTranslationsPath: 'public/i18n',
+  langs: ['en', 'es'],
+  scopePathMap: { feature: 'src/app/feature/i18n' },
+  scopedLibs: ['projects/core'],
+  keysManager: { sort: true },
+};
+
+export default config;
+```
+
+- `rootTranslationsPath`: the folder of the main translation files. The default folder for `extract`, `find`, `join`, `split` and string entries of `scopedLibs`. Set it to the folder the runtime loader reads.
+- `langs`: the languages `extract` generates.
+- `defaultLang`: the language `transloco join` leaves out by default.
+- `scopePathMap`: scope name to folder, for scopes that don't live in `<rootTranslationsPath>/<scope>`, such as those with an inline loader. Once it is set, `join` and `split` only process the mapped scopes and the folders nested in them.
+- `scopedLibs`: libraries whose translations `transloco scoped-libs` copies.
+- `keysManager`: defaults for `extract` and `find`, in camelCase (`defaultValue`, `unflat`, `addMissingKeys`, ...).
+
+Gotchas:
+
+- Use `import type`. Node strips the types when it loads the file, and a plain `import { TranslocoGlobalConfig }` (which v8's `ng add` generated) stops the CLI with "does not provide an export named".
+- A flag on the command line wins over the config.
+- Keep the file at the workspace root. For another project of the workspace pass `--project <name>`; when `rootTranslationsPath` is outside that project, the CLI uses `<source root>/assets/i18n` of the project instead and says so on stderr.
+
+## `transloco extract`
+
+Adds the keys used in the sources to the translation files. By default it merges: existing translations stay and new keys get a placeholder value (`Missing value for '<key>'`).
+
+It understands scopes from `provideTranslocoScope(...)` (written to the scope's folder), the `prefix` input (`prefix: 'dashboard'` with `t('title')` gives `dashboard.title`), aliases and static ternaries (`cond ? 'a' : 'b' | transloco`).
+
+- `--replace` discards existing translations. Never use it on files that hold real translations.
+- `--remove-extra-keys` deletes every key that isn't found in the sources, including keys that are only built at runtime. Mark those first, and check `transloco find` before running it.
+- Params passed as a variable don't prevent extraction: `translate('key', this.params)` still extracts `key`. Only the param names are unknown, which matters just for `{{params}}` in `--default-value`.
+- It runs once and exits. To refresh keys during development, run it again, e.g. `"start": "transloco extract && ng serve"`.
+
+### Keys the extractor can't see
+
+A key built at runtime needs a comment listing the possible values. `t` is the default comment marker (`--marker` changes it):
+
+```typescript
+/** t(status.open, status.closed) */
+getLabel(status: 'open' | 'closed') {
+  return this.transloco.translate(`status.${status}`);
 }
 ```
 
 ```html
-<!-- HTML — comment must contain ONLY the marker(s), no other text -->
-<!-- t(I.am.going.to.extract.it, this.is.cool) -->
+<!-- t(status.open, status.closed) -->
 ```
 
-Comments inside a `prefix`-scoped block inherit that prefix automatically.
+- An HTML comment may hold nothing but markers, otherwise it is ignored.
+- An HTML comment inside a block with a `prefix` inherits the prefix.
 
-### Marker function (standalone strings, not part of a translate call)
+A static string that isn't passed to a translate call can be wrapped in `marker()` (v9), which returns the key unchanged:
 
 ```typescript
-import { marker } from '@jsverse/transloco-keys-manager';
-// or: import { marker as _ } from '@jsverse/transloco-keys-manager';
+import { marker } from '@jsverse/transloco';
 
-static titles = { username: marker('auth.username') }; // returns 'auth.username' at runtime
+const titles = { username: marker('auth.username') };
 ```
 
-## `find` (Keys Detective) — audit existing files
+`marker()` is recognised by its import from `@jsverse/transloco`, also under an alias. It has nothing to do with the `--marker` flag.
 
-```bash
-npm run i18n:find
-```
+## `transloco find`
 
-Reports: (1) keys present in one language file but missing from others, (2) keys defined in translation files but unused anywhere in code/templates ("extra" keys).
+Compares the translation files with the sources and reports, per file, missing keys (used in code, absent from the file) and extra keys (in the file, not used in code).
 
-## Key CLI options (`extract`)
+- Exits with `1` when keys are missing, so it works as a CI check as it is. Add `--emit-error-on-extra-keys` to exit with `2` on extra keys as well.
+- `--add-missing-keys` writes the missing keys instead of failing.
+- An "extra" key may be built at runtime. Look for that before deleting it.
 
-| Flag                      | Purpose                                                                                           | Default                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `-i, --input`             | Source dirs to scan                                                                               | `${sourceRoot}/app` (or `/lib` for libraries) |
-| `-o, --output`            | Output dir for translation files                                                                  | `${sourceRoot}/assets/i18n`                   |
-| `-l, --langs`             | Languages to generate                                                                             | `[en]`                                        |
-| `-f, --fileFormat`        | `json` or `pot`                                                                                   | `json`                                        |
-| `-m, --marker`            | Marker function name                                                                              | `t`                                           |
-| `-r, --replace`           | Overwrite existing files instead of merging                                                       | `false`                                       |
-| `-R, --remove-extra-keys` | Remove keys no longer used in code                                                                | `false`                                       |
-| `-d, --defaultValue`      | Placeholder value template (supports `{{key}}`, `{{keyWithoutScope}}`, `{{scope}}`, `{{params}}`) | `Missing value for {{key}}`                   |
-| `-u, --unflat`            | Nest keys instead of flat dotted keys                                                             | flat                                          |
-| `--sort`                  | Sort keys                                                                                         | `false`                                       |
-| `-c, --config`            | Root dir to search for `transloco.config.ts`                                                      | `process.cwd()`                               |
-| `--project`               | Target Nx/Angular project (prefixes defaults with its `sourceRoot`)                               | `defaultProject`                              |
+## `transloco join` / `transloco split`
 
-`find` also has `-a, --add-missing-keys` (add keys `find` flagged as missing), `-e, --emit-error-on-extra-keys` (fail CI on unused keys), and `-p, --translationsPath`.
-
-Only a subset of these can be set once via the shared `keysManager` block in the project's `transloco.config.ts` (see transloco-core's global config reference): `input`, `output`, `fileFormat`, `marker`, `addMissingKeys`, `emitErrorOnExtraKeys`, `replace`, `defaultValue`, `unflat`, `sort` — plus the top-level `langs` and `rootTranslationsPath` fields. CLI-only options like `-c/--config` and `--project`, and the unsupported `removeExtraKeys`, cannot be configured there and must be passed as CLI flags.
+`join` merges the files of all scopes into one file per language, for a translation service for example, and `split` puts the translated files back. `join` empties its output folder first, and `split` only writes to files that exist, so create the scope files of a new language beforehand.
 
 ## Anti-patterns
 
-- Don't manually create/delete keys across every language file — run `extract`/`find` and let the tool merge.
-- Don't wrap genuinely dynamic, unbounded key expressions in `marker()` expecting extraction magic — `marker()` is for known, static strings only; use the extraction-comment syntax for truly dynamic keys instead.
-- Don't pass a dynamic object as translate params and expect it to be extracted — only literal param objects are picked up; refactor to literal params if extraction matters.
+- Don't add or remove keys by hand in every language file. Run `extract` and `find`.
+- Don't pass a computed key to `marker()`. Only string literals are extracted; use a comment for the others.
+- Don't look for a webpack plugin: v9 removed them.
+
+## Docs
+
+[Transloco CLI](https://jsverse.gitbook.io/transloco/developer-tools/transloco-cli) · [Global config](https://jsverse.gitbook.io/transloco/developer-tools/global-config) · [Keys extractor](https://jsverse.gitbook.io/transloco/developer-tools/keys-manager-tkm/keys-extractor)

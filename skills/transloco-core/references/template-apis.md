@@ -1,102 +1,72 @@
-# Template & Service APIs
+# Template, Service & Signal APIs
 
-## Structural directive
+Full reference: [Translation in the Template](https://jsverse.gitbook.io/transloco/core-concepts/translation-in-the-template), [Translation API](https://jsverse.gitbook.io/transloco/core-concepts/translation-api), [Language API](https://jsverse.gitbook.io/transloco/core-concepts/language-api), [Signals](https://jsverse.gitbook.io/transloco/core-concepts/signals).
+
+## Template
+
+Import `TranslocoDirective` or `TranslocoPipe` in a standalone component, or `TranslocoModule` in an NgModule.
 
 ```html
+<!-- Structural directive: the default -->
 <ng-container *transloco="let t">
-  <p>{{ t('title') }}</p>
-  <comp [title]="t('title')"></comp>
+  <h1>{{ t('home.title') }}</h1>
+  <p>{{ t('home.greeting', { name: userName }) }}</p>
+  <app-card [title]="t('home.card')" />
 </ng-container>
+
+<!-- prefix (7.1+): t('title') reads dashboard.title -->
+<ng-container *transloco="let t; prefix: 'dashboard'">
+  <h1>{{ t('title') }}</h1>
+</ng-container>
+
+<!-- Pipe: one-off bindings -->
+<img [alt]="'home.logo' | transloco" />
+<span>{{ 'home.greeting' | transloco: { name: userName } }}</span>
+
+<!-- Attribute directive: static text -->
+<span transloco="home.greeting" [translocoParams]="{ name: userName }"></span>
 ```
 
-Inputs:
+- The structural directive also takes `scope`, `lang` and `loadingTpl`: see [scopes-and-loaders.md](scopes-and-loaders.md).
+- The directives and the pipe follow a language change only with `reRenderOnLangChange: true`.
+- The attribute directive replaces the text of its element, so don't put child elements inside it.
 
-- `prefix` (was `read`/`translocoRead`; the input and microsyntax key are **removed in v9**, `ng update` renames them) — namespaces all `t()` calls under a key, e.g. `*transloco="let t; prefix: 'dashboard'"` turns `t('title')` into `dashboard.title`.
-- `scope` — loads and merges a lazy scope inline: `*transloco="let t; scope: 'todos'"`.
-- `lang` — overrides the language for this template subtree: `*transloco="let t; lang: 'es'"`. Append `|static` (e.g. `'es|static'`) to keep it fixed even if the active language changes elsewhere.
-- `loadingTpl` — shows a template while the translation file loads: `*transloco="let t; loadingTpl: loading"` with a paired `<ng-template #loading>`.
-
-The `t` function is memoized per key — repeated calls with the same key in the same template are cheap.
-
-## Pipe
-
-```html
-<span>{{ 'home' | transloco }}</span>
-<span>{{ 'alert' | transloco: { value: dynamic } }}</span>
-<span>{{ 'alert' | transloco: params : 'es' }}</span>
-<span [attr.alt]="'hello' | transloco">Attribute</span>
-```
-
-Use for one-off bindings/attributes. Avoid using it repeatedly across a template that could instead share one `*transloco="let t"` block — each pipe usage is its own subscription.
-
-## Attribute directive
-
-```html
-<span transloco="home"></span>
-<span transloco="alert" [translocoParams]="{ value: dynamic }"></span>
-<span transloco="home" translocoLang="es"></span>
-```
-
-Good for simple static text nodes that don't need the `let t` context function.
-
-## `TranslocoService` API (inject via `inject(TranslocoService)`)
-
-Translation:
-
-- `translate(key, params?, lang?)` — sync; requires translations already loaded.
-- `selectTranslate(key, params?, lang?)` — `Observable<string>`; auto-loads, updates on language change. Default choice for anything rendered reactively.
-- `translateObject(key, params?)` / `selectTranslateObject(key, params?)` — same pair, but for a nested object/array of translations.
-- `getTranslation()` / `getTranslation(lang)` / `getTranslation('scope/lang')` — sync full translation map.
-- `selectTranslation(lang?)` — `Observable` of the full translation map, re-emits on language change.
-- `setTranslation(translation, lang?, { merge })` — manually set/merge translation data.
-- `setTranslationKey(key, value, { lang?, emitChange? })` — set a single key.
-- `events$` — observable of `translationLoadSuccess` / `langChanged` events (only fires on load from source, not from cache).
-
-Language:
-
-- `getDefaultLang()` / `setDefaultLang(lang)`
-- `getActiveLang()` / `setActiveLang(lang)` — prefer the `activeLang` signal (below) in signal-based code.
-- `getAvailableLangs()` / `setAvailableLangs(langs)`
-- `setFallbackLangForMissingTranslation({ fallbackLang })` — single language only, even if an array is passed only the first is used.
-- `langChanges$` — emits immediately on subscribe with the current language, then on every change.
-- `load(lang)` — loads (and caches) a language without activating it.
-
-## Signals API (`@jsverse/transloco`, not on the service)
+## Signals
 
 ```typescript
-import { translateSignal, translateObjectSignal } from '@jsverse/transloco';
+import { computed, inject, signal } from '@angular/core';
+import { translateSignal, TranslocoService } from '@jsverse/transloco';
 
-text = translateSignal('hello');
-textList = translateSignal(['green', 'blue']);
-textVar = translateSignal('hello', { variable: 'world' });
-textEs = translateSignal('hello', { variable: 'world' }, 'es');
-textScoped = translateSignal(
-  'hello',
-  { variable: 'world' },
-  { scope: 'todos' },
-);
+export class HomeComponent {
+  private transloco = inject(TranslocoService);
 
-// Reactive to signal inputs:
-dynamicKey = signal('hello');
-text2 = translateSignal(this.dynamicKey);
+  name = signal('Ada');
+  greeting = translateSignal('home.greeting', { name: this.name });
+  isHebrew = computed(() => this.transloco.activeLang() === 'he');
+}
 ```
 
-Both `translateSignal`/`translateObjectSignal` must run in an injection context (constructor/field initializer) or receive an explicit `injector` argument.
+- `translateSignal()` and `translateObjectSignal()` are 7.6+, `activeLang` is 8.3+.
+- Call them in an injection context (field initializer or constructor) or pass an `injector` as the fourth argument. Without one, calling them in a method or a `computed()` throws.
+- Keys and params can be signals. Pass the signal itself, not its value, or the result won't update.
+- Until the file is loaded, `translateSignal()` returns `''` and `translateObjectSignal()` returns `{}`.
+- Under a `provideTranslocoScope()` they prefix the key with that scope, unlike the template APIs: see [scopes-and-loaders.md](scopes-and-loaders.md).
 
-`TranslocoService.activeLang` is a signal — prefer it over subscribing to `langChanges$` in signal-based components:
+## Service gotchas
 
-```typescript
-private transloco = inject(TranslocoService);
-lang = this.transloco.activeLang;
-upper = computed(() => this.transloco.activeLang().toUpperCase());
-```
+- `translate()` returns the key when nothing is loaded yet. Use `selectTranslate()` or `translateSignal()` for anything rendered on init.
+- `selectTranslate(key, params, 'es')` is pinned to that language. Leave the third argument out to follow the active one.
+- `getTranslation()` without an argument returns a `Map` of every loaded language. Pass a language to get one language's keys (flattened, such as `'home.title'`).
+- `langChanges$` emits the current language on subscribe, and emits **the same language again** after `setTranslation()` / `setTranslationKey()`. Add `distinctUntilChanged()` when only real switches matter.
+- `events$` emits `translationLoadSuccess`, `translationLoadFailure` and `langChanged`. The load events don't fire for a file that is already cached. `langChanged` fires on every `setActiveLang()`, and after `setTranslation()` / `setTranslationKey()` unless you pass `emitChange: false`.
+- `setFallbackLangForMissingTranslation()` does nothing unless `missingHandler.useFallbackTranslation` is `true`, and uses only the first language of an array.
+- `setActiveLang()` doesn't load anything by itself; the consumers on the page do, so a synchronous `translate()` right after it returns keys. When you need that, subscribe to `load(lang)` and call `setActiveLang(lang)` once it has emitted.
+- `setTranslation()` / `setTranslationKey()` are for runtime overrides, not for supplying the app's translations. Write a loader for that.
+
+## Route titles (9+)
+
+`provideTranslocoTitleStrategy()` from `@jsverse/transloco/router` translates the `title` of each route and updates it when the language changes. Add it to the root providers and use a translation key as the route's `title`. For a scoped key, include the scope's namespace (`title: 'admin.title'`). The strategy doesn't load scopes: the title is set once the page has loaded that scope.
 
 ## Key referencing
 
-Keys can reference other keys in the same file, including passing params through:
-
-```json
-{ "hello": "Hello {{name}},", "greet": "{{hello}} have a good day!" }
-```
-
-Inside a scope, prefix the referenced key with the scope name (`"fromList": "from {{admin.home}}"`). Avoid circular references (`"a": "{{b}}", "b": "{{a}}"`).
+A translation can reuse another one: `"greet": "{{hello}} have a good day!"`. Inside a scope file, the referenced key needs the scope's namespace (`{{admin.home}}`). A param with the same name wins over the key, and circular references never resolve. Details: [Key Referencing](https://jsverse.gitbook.io/transloco/additional-functionality/key-referencing).

@@ -1,41 +1,38 @@
 # Persist Language (`@jsverse/transloco-persist-lang`)
 
-Persists the active language to storage and restores it on the next visit.
+Saves the active language in the browser and restores it on the next visit. Every option: [Persist Language](https://jsverse.gitbook.io/transloco/plugins-and-extensions/persist-lang).
 
 ```typescript
 import { provideTranslocoPersistLang } from '@jsverse/transloco-persist-lang';
 
-providers: [
-  provideTranslocoPersistLang({
-    storage: { useValue: localStorage },
-  }),
-];
+// root providers, next to provideTransloco()
+provideTranslocoPersistLang({
+  storage: { useValue: localStorage },
+});
 ```
 
-Default behavior: use the cached language if present, else the config's `defaultLang`. Customize with `getLangFn`:
+## Choosing the initial language
+
+By default it's the saved language, or else `defaultLang`. To start from the browser's language, pass `getLangFn`:
 
 ```typescript
-export function getLangFn({
-  cachedLang,
-  browserLang,
-  cultureLang,
-  defaultLang,
-}) {
-  return yourLogic;
+import { GetLangParams } from '@jsverse/transloco-persist-lang';
+
+export function getLangFn({ cachedLang, browserLang, defaultLang }: GetLangParams) {
+  const supported = ['en', 'es'];
+
+  return cachedLang ?? supported.find((lang) => lang === browserLang) ?? defaultLang;
 }
-
-provideTranslocoPersistLang({ getLangFn, storage: { useValue: localStorage } });
 ```
 
-For SSR, use the bundled `cookiesStorage()` instead of `localStorage` (cookies are readable server-side, localStorage is not):
+Never return `browserLang` unchecked: a language that isn't in `availableLangs` leaves the app untranslated.
 
-```typescript
-import {
-  provideTranslocoPersistLang,
-  cookiesStorage,
-} from '@jsverse/transloco-persist-lang';
+## SSR
 
-provideTranslocoPersistLang({ storage: { useValue: cookiesStorage() } });
-```
+Use `cookiesStorage()` from the same package: `storage: { useValue: cookiesStorage() }`. The reason is only that `localStorage` in the providers throws a `ReferenceError` on a server whose Node.js has no such global, while `cookiesStorage()` touches `document.cookie` only when it's used.
 
-Anti-pattern: reading/writing `localStorage` manually in an app-level service to remember the language — this plugin already covers that, including the SSR-safe cookie option.
+**The plugin doesn't read the cookie on the server.** It does nothing there, so the server renders `defaultLang` and the browser then switches to the saved language. To render the right language on the server, read the cookie from the request yourself (it's named `translocoLang` unless you set `storageKey`) and call `setActiveLang()` before rendering.
+
+`TranslocoPersistLangService.clear()` has no effect with `cookiesStorage()`, whose `removeItem()` is empty.
+
+Anti-pattern: a hand-written service that mirrors the language to `localStorage`.

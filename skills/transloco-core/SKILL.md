@@ -1,6 +1,6 @@
 ---
 name: transloco-core
-description: Generates idiomatic Angular code using @jsverse/transloco, the i18n library for Angular. Trigger when adding or editing translations, choosing between translate()/selectTranslate()/signals, using the *transloco structural directive, transloco pipe, or attribute directive, configuring TranslocoService or provideTransloco(), setting up scopes/lazy-loaded translation files, or writing tests for components that use Transloco.
+description: Generates idiomatic Angular code using @jsverse/transloco, the i18n library for Angular. Trigger when adding or editing translations, choosing between translate()/selectTranslate()/signals, using the *transloco structural directive, transloco pipe, or attribute directive, configuring TranslocoService or provideTransloco(), setting up scopes/lazy-loaded translation files, translating route titles, or writing tests for components that use Transloco.
 license: MIT
 metadata:
   author: Transloco maintainers
@@ -9,62 +9,69 @@ metadata:
 
 # Transloco Core
 
-Transloco (`@jsverse/transloco`) is the i18n library for Angular. Use this skill for everyday translation work: choosing the right API, wiring up config, scopes, and tests.
+Transloco (`@jsverse/transloco`) is the i18n library for Angular. This skill holds the decision rules and gotchas; the full API reference is the [Transloco docs](https://jsverse.gitbook.io/transloco/).
 
-For plugins (locale formatting, ICU messages, persisting language, preloading, validation, optimize, scoped libs), use the **transloco-plugins** skill. For upgrading a project or migrating from ngx-translate / Angular's built-in i18n, use **transloco-migration**. For automated key extraction, use **transloco-keys-manager**.
+Sibling skills:
 
-## 0. Always check the project's installed version first
+- **transloco-plugins**: locale formatting, ICU messages, persisting the language or translations, preloading, and `transloco validate` / `optimize` / `scoped-libs`.
+- **transloco-keys-manager**: `transloco extract` / `find` and the `transloco.config.ts` global config.
+- **transloco-migration**: upgrading between majors, or moving from ngx-translate or Angular's built-in i18n.
 
-Angular and Transloco major versions are tightly coupled. Before generating code, inspect `package.json`:
+## 1. Check the installed version first
 
-| Angular    | `@jsverse/transloco` | Notes                                                                                                                                                                             |
-| ---------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `>=20`     | `9.x`                | Alpha/`next` tag while 9.0.0 is unreleased. `translocoRead` input and automatic `translate()`/`translateObject()` wiring are **removed** — requires `provideGlobalTranslateFn()`. |
-| `>=16 <20` | `>=5 <=8`            | Current stable line. `translocoRead` still works (deprecated), `translate()`/`translateObject()` work without extra providers.                                                    |
+Read `@jsverse/transloco` and `@angular/core` in `package.json` before generating code.
+
+| Transloco | Angular | Status |
+| --- | --- | --- |
+| 8.x | `>=16` (no upper bound) | Stable (`latest`). The default choice, on Angular 20+ too. |
+| 9.x | `>=20` | Prerelease, published under the `next` dist-tag. Opt-in. |
+
+Minimum versions of the APIs this skill recommends:
+
+| API | Since | Before that |
+| --- | --- | --- |
+| `prefix` / `translocoPrefix` | 7.1 | `read` / `translocoRead`, deprecated in 7.1 and removed in 9 |
+| `translateSignal()`, `translateObjectSignal()` | 7.6 | `selectTranslate()`, `selectTranslateObject()` |
+| `TranslocoService.activeLang` signal | 8.3 | `langChanges$`, `getActiveLang()` |
+| `provideGlobalTranslateFn()` | 9 | Doesn't exist and isn't needed |
+| `provideTranslocoTitleStrategy()` from `@jsverse/transloco/router` | 9 | Translate the title yourself |
 
 Rules:
 
-- Do not use v9-only APIs (`provideGlobalTranslateFn()`) unless `package.json` shows `@jsverse/transloco` at a stable `>=9.0.0` release, or at a `9.0.0-alpha.x`/`9.0.0-beta.x` prerelease (resolved via the `@next` dist-tag or an explicit pin) — or the user explicitly asks to upgrade.
-- Packages under the old `@ngneat/transloco*` scope are unmaintained — if you see them, recommend migrating to `@jsverse/transloco` (same API, scope rename only) rather than adding new code against them.
-- If no version can be determined (new project), default to the current stable API (v8) unless the user asks for v9/`next`.
+- New project, or no version to be found: use the stable v8 API unless the user asks for v9.
+- Don't use a 9+ API unless `package.json` has a 9.x version (prereleases included) or the user asked to upgrade.
+- `@ngneat/transloco*` is the old, unmaintained scope; `@jsverse` starts at 7.0. Suggest moving to `@jsverse/transloco` (see **transloco-migration**) instead of adding new code against the old packages.
 
-## 1. Choosing the right translation API
+## 2. Choose the translation API
 
-`TranslocoService` (inject it, don't instantiate it) exposes both a synchronous and an observable/signal API:
+- **`translateSignal()` / `translateObjectSignal()`**: default in signal-based components. They load the file if needed and follow the active language.
+- **`service.selectTranslate()` / `selectTranslateObject()`**: the Observable equivalents, for RxJS code.
+- **`service.translate()` / `translateObject()`**: synchronous, so only for code that runs once the language is loaded, such as event handlers. They don't load anything and don't update on a language change.
+- **Standalone `translate()` / `translateObject()`**: only for code outside Angular's DI. The same "already loaded" rule applies. On v9 they need `provideGlobalTranslateFn()` in the root providers.
 
-- **`translate(key, params?, lang?)`** — synchronous, returns the translation immediately. **Only safe once translations are loaded.** Prefer this inside already-guarded code (e.g. after `selectTranslate`/`langChanges$` has emitted) or in event handlers.
-- **`selectTranslate(key, params?, lang?)`** — returns an `Observable<string>`, auto-loads the file if needed, and re-emits on language change. **Default choice** for anything rendered on init or reacting to language changes.
-- **`translateSignal(key, params?, lang?)`** / **`translateObjectSignal(...)`** (from `@jsverse/transloco`, not the service) — signal-based equivalents of `selectTranslate`/`selectTranslateObject`. Prefer these in **new, signal-based components** instead of subscribing manually.
-- **`translate()`/`translateObject()`** standalone functions — convenience proxies to the service, usable outside DI (e.g. plain functions). Same "must be loaded" caveat as `service.translate()`. **On v9+, require `provideGlobalTranslateFn()`** in root providers, and must be **omitted** in SSR and multi-instance/micro-frontend setups (inject `TranslocoService` directly there instead).
-- **`getTranslation()`/`setTranslation()`/`setTranslationKey()`** — read/write the in-memory translation map directly; use sparingly (e.g. dynamic runtime overrides), not as the primary translation mechanism.
+`service.translate()` for a key that isn't loaded goes through the missing handler, which by default **returns the key itself** and, in dev mode, logs `Missing translation for '<key>'`. So raw keys on screen usually mean a synchronous call that ran too early. The standalone `translate()` returning `''` is a different, v9-only situation: `provideGlobalTranslateFn()` hasn't run, or the code is rendering on the server.
 
-Anti-pattern: calling `translate()` (service method or standalone function) before the language has loaded — it silently returns `''`/warns. If you're not sure translations are loaded yet, use `selectTranslate()`.
+`provideGlobalTranslateFn()`: keep it in SSR apps, where it does nothing on the server and wires the functions up in the browser. Omit it only in multi-instance micro-frontends, where the instances share one module-level service and the last one wins. Inject `TranslocoService` in that setup, and for any text that must render on the server.
 
-## 2. Choosing the right template API
+## 3. Choose the template API
 
-- **Structural directive `*transloco="let t"`** — recommended default. One subscription per template, memoized `t()` calls, supports `prefix`, `scope`, `lang`, `read` (deprecated alias, pre-v9 only), and `loadingTpl` inputs.
-- **`transloco` pipe** — good for a single interpolation or attribute/property binding (`[title]="'key' | transloco"`), but creates a new subscription per usage; avoid using it many times in the same template when the structural directive would cover them all.
-- **Attribute directive `transloco="key"`** — good for simple static text nodes without needing the `let t` context, supports `[translocoParams]` and `translocoLang`.
+- **`*transloco="let t"`**: the default. One subscription per template and memoized `t()` calls.
+- **`transloco` pipe**: for one or two bindings in a template. Every usage is its own subscription, so don't repeat it across a template.
+- **`transloco="key"` attribute**: for static text in a single element.
 
-Anti-pattern: repeating `{{ 'foo' | transloco }}` many times in one template instead of one `*transloco="let t"` wrapping the block — this creates redundant subscriptions and duplicates the same translation lookups.
+Snippets, inputs and gotchas of the template, service and signal APIs: [references/template-apis.md](references/template-apis.md).
 
-## 3. Config
+## 4. Read the reference for the task
 
-See [references/config.md](references/config.md) for the full `provideTransloco()`/`translocoConfig()` option list (defaults, `fallbackLang`, `missingHandler`, `interpolation`, `scopes.keepCasing`, etc.).
+- [references/config.md](references/config.md): a minimal `provideTransloco()` setup and when to turn on each opt-in option.
+- [references/scopes-and-loaders.md](references/scopes-and-loaders.md): lazy-loaded scopes, inline loaders, several languages at once, loading templates, custom handlers and transpilers.
+- [references/testing-and-ssr.md](references/testing-and-ssr.md): `TranslocoTestingModule`, and what changes on the server.
 
-## 4. Scopes, lazy loading, multi-language, custom loaders
+## 5. Anti-patterns
 
-See [references/scopes-and-loaders.md](references/scopes-and-loaders.md) for `provideTranslocoScope()`, inline loaders, per-component/inline language overrides (`provideTranslocoLang`, `lang` input, `|static` suffix), loading templates, and the transpiler/hack-the-library extension points (custom loader, interceptor, missing handler, fallback strategy).
-
-## 5. Testing and SSR
-
-See [references/testing-and-ssr.md](references/testing-and-ssr.md) for `TranslocoTestingModule` setup (including scoped translations in tests) and SSR-specific caveats (`provideGlobalTranslateFn()`, absolute loader paths, `baseUrl`).
-
-## 6. Common anti-patterns checklist
-
-- Don't call `translate()`/standalone `translate()` before translations are guaranteed loaded — use `selectTranslate()`/`translateSignal()`.
-- Don't declare `provideTranslocoScope(...)` at the root/`AppModule` level for a scope that's only used by one lazy route — scopes follow Angular DI rules and should live in the lazy route's providers or the component's providers so they load on demand.
-- Don't use the deprecated `translocoRead` input / `read` microsyntax key in new code — use `translocoPrefix` / `prefix` instead.
-- Don't use `provideGlobalTranslateFn()` in SSR or multi-instance/micro-frontend apps — inject `TranslocoService` instead.
-- Don't hand-roll date/number/currency formatting — use the `transloco-plugins` skill's locale reference (`@jsverse/transloco-locale`) instead of custom pipes.
-- Don't manually keep translation JSON files in sync across languages — point the user at the `transloco-keys-manager` skill.
+- A synchronous `translate()` in a field initializer or constructor. Use `translateSignal()` or `selectTranslate()`.
+- A scope that only one feature uses, provided at the root. Provide it in the lazy route or the component.
+- `read` / `translocoRead` in new code. Use `prefix` / `translocoPrefix`.
+- Removing `provideGlobalTranslateFn()` because the app uses SSR.
+- Hand-written date, number or currency formatting, or plural logic. Use the locale and messageformat references of **transloco-plugins**.
+- Keeping the keys of every language file in sync by hand. Use `transloco extract` / `find` (**transloco-keys-manager**).

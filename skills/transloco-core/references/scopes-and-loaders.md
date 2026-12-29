@@ -1,71 +1,87 @@
-# Scopes, Lazy Loading, Multi-Language, Extension Points
+# Scopes, Loaders, Languages & Extension Points
 
-## Scopes (lazy-loaded translation files)
+Full reference: [Scope Configuration](https://jsverse.gitbook.io/transloco/advanced-features/lazy-load/scope-configuration), [Inline Loaders](https://jsverse.gitbook.io/transloco/advanced-features/lazy-load/inline-loaders).
 
-Scopes follow **Angular DI rules** — only declare them where the scoped translations are actually needed (a lazy route's providers or a component's providers), not at the root, or they defeat lazy loading.
+## Scopes
+
+A scope is a translation file loaded on demand, `<scope>/<lang>.json`, merged into the active language under the scope's namespace. Scopes follow Angular's DI rules: provide one in the lazy route or the component that uses it, not at the root.
 
 ```typescript
-// todos.routes.ts
-export const TODO_ROUTES: Route = {
-  path: '',
-  loadComponent: () =>
-    import('./todos.component').then((m) => m.TodosComponent),
-  providers: [
-    provideTranslocoScope('todos'),
-    provideTranslocoScope('todos', { scope: 'shared', alias: 'sharedAlias' }),
-  ],
+import { Routes } from '@angular/router';
+import { provideTranslocoScope } from '@jsverse/transloco';
+
+export const TODO_ROUTES: Routes = [
+  {
+    path: '',
+    loadComponent: () => import('./todos.component').then((m) => m.TodosComponent),
+    providers: [provideTranslocoScope('todos', { scope: 'shared', alias: 'common' })],
+  },
+];
+```
+
+For a single template, use `*transloco="let t; scope: 'todos'"` instead.
+
+The namespace is the `alias`, or else the camel-cased scope name (`admin-page` becomes `adminPage`), unless `scopes.keepCasing` is on.
+
+**Whether to write the namespace depends on the API:**
+
+- Template APIs (`t()`, pipe, attribute): always write it, as in `t('todos.title')`, or set `prefix: 'todos'`. Global keys work next to it.
+- `translateSignal()` / `translateObjectSignal()`: don't. They pick up the provided scope, the last one when there are several, and prefix the key themselves, so `translateSignal('title')` reads `todos.title` and `translateSignal('todos.title')` is a missing key. Pass `{ scope: 'shared' }` as the third argument to choose another scope.
+- `selectTranslate()`: ignores the provided scope. Pass it, as in `selectTranslate('title', {}, 'todos')`, and leave the namespace out.
+
+So a **global** key read with `translateSignal()` in a component under a scope gets prefixed as well and isn't found. Read it in the template or with `selectTranslate(key)`. `scopes.autoPrefixKeys: false` (8.2+) turns prefixing off, but for the whole app.
+
+## Inline loaders
+
+Use one when the translations should be bundled as lazy chunks instead of fetched over HTTP, for example in a library:
+
+```typescript
+import { InlineLoader, provideTranslocoScope } from '@jsverse/transloco';
+
+const loader: InlineLoader = {
+  en: () => import('./i18n/en.json'),
+  es: () => import('./i18n/es.json'),
 };
+
+// in the providers of the route or the component
+provideTranslocoScope({ scope: 'todos', loader });
 ```
 
-Or in a component's `providers: [provideTranslocoScope('todos')]`, or inline via `*transloco="let t; scope: 'todos'"`.
+Cover every language the app can activate: a language without an entry throws when it's needed.
 
-This loads `todos/<lang>.json` and merges it under the `todos` namespace (camelCased scope name, unless `scopes.keepCasing` is set or an `alias` is provided): access via `t('todos.title')`, `'todos.title' | transloco`, or `transloco="todos.submit"`.
+## Several languages at once
 
-## Inline loaders (no HTTP request)
+Set a language for part of the page with `provideTranslocoLang('es')` in a component's providers, or `*transloco="let t; lang: 'es'"` in a template.
 
-```typescript
-import { InlineLoader } from '@jsverse/transloco';
+- That is only the **initial** language. With `reRenderOnLangChange: true`, the view follows the active language after the next change. Append `|static` (`'es|static'`) to keep it fixed.
+- `provideTranslocoLang()` affects only the directives and the pipe. Pass the language to `translateSignal()` and `selectTranslate()` yourself.
 
-export const loader = ['en', 'es'].reduce((acc, lang) => {
-  acc[lang] = () => import(`../i18n/${lang}.json`);
-  return acc;
-}, {} as InlineLoader);
-
-providers: [provideTranslocoScope({ scope: 'scopeName', loader })];
-```
-
-## Multiple languages simultaneously
-
-```typescript
-@Component({
-  providers: [provideTranslocoLang('es')], // applies to this component + its children
-})
-export class MyComponent {}
-```
-
-Or inline: `*transloco="let t; lang: 'en'"`. Append `|static` (`provideTranslocoLang('es|static')` or `lang: 'es|static'`) to keep that language fixed even when the global active language changes elsewhere.
+Details: [Multiple Languages Simultaneously](https://jsverse.gitbook.io/transloco/additional-functionality/multiple-languages-simultaneously).
 
 ## Loading templates
 
-```typescript
-@Component({ providers: [provideTranslocoLoadingTpl('<p>Loading...</p>')] })
-```
+To show something while a file loads, use `*transloco="let t; loadingTpl: loading"` with an `<ng-template #loading>`, or `provideTranslocoLoadingTpl(...)` with an HTML string or a component, in a component's providers or at the root. Details: [Loading Template](https://jsverse.gitbook.io/transloco/additional-functionality/loading-template).
 
-or inline: `*transloco="let t; loadingTpl: loading"` with `<ng-template #loading>...</ng-template>`. Accepts raw HTML or a component. Can be provided globally in root providers too.
+## Extension points
 
-## Extension points ("Hack the Library")
+| Need | Implement | Register with |
+| --- | --- | --- |
+| Fetch the files differently | `TranslocoLoader` | `provideTransloco({ loader })` |
+| Change translations before they're stored | `TranslocoInterceptor` | `provideTranslocoInterceptor()` |
+| Report missing keys, or show something else for them | `TranslocoMissingHandler` | `provideTranslocoMissingHandler()` |
+| Pick the next language when a file fails to load | `TranslocoFallbackStrategy` | `provideTranslocoFallbackStrategy()` |
+| Another interpolation syntax | `TranslocoTranspiler` | `provideTranslocoTranspiler()` |
 
-- **`TranslocoLoader`** — override how translation files are fetched (`getTranslation(lang)`).
-- **`TranslocoInterceptor`** — mutate translation data/keys before they're saved (`preSaveTranslation`, `preSaveTranslationKey`).
-- **`TranslocoMissingHandler`** — control what happens when a key is missing (default: warn in dev, return `''`).
-- **`TranslocoFallbackStrategy`** — control fallback language selection (`getNextLangs(failedLang)`), default uses `config.fallbackLang`.
+- Register these **after** `provideTransloco()`. It registers the defaults under the same tokens, and the last provider wins.
+- The default missing handler returns the key. A custom handler's return value is what gets rendered, so return the key unless you mean to hide it.
+- The loader receives `'<scope>/<lang>'` for a scoped file, so building the URL from its first argument covers scopes too.
 
-Register custom implementations with the matching `provideTransloco*` function (`provideTranslocoLoader`, `provideTranslocoInterceptor`, `provideTranslocoMissingHandler`, `provideTranslocoFallbackStrategy`).
+Details: [Hack the Library](https://jsverse.gitbook.io/transloco/advanced-features/hack-the-library), [The Transpiler](https://jsverse.gitbook.io/transloco/advanced-features/the-transpiler).
 
-## Transpiler
+### Functional transpiler
 
-- **`DefaultTranspiler`** — resolves `{{ param }}` interpolation; customize markers via `config.interpolation`.
-- **`FunctionalTranspiler`** — adds `[[ fnName(arg1, arg2) ]]` syntax, resolving `fnName` via DI (`provide: 'fnName', useClass: MyResolver implements TranslocoTranspilerFunction`). Compatible with the default transpiler (opt-in, no migration needed for existing translations). Escape literal commas in args with `\,`.
-- **Custom transpiler** — implement `TranslocoTranspiler.transpile({ value, params, translation, key })` (a single `TranspileParams` object) and provide via `provideTranslocoTranspiler(CustomTranspiler)`.
+`provideTranslocoTranspiler(FunctionalTranspiler)` adds `[[ fnName(arg1, arg2) ]]` to translations, on top of `{{param}}`. Each function is a class implementing `TranslocoTranspilerFunction`, provided at the root under its name: `{ provide: 'fnName', useClass: MyFunction }`.
 
-Anti-pattern: reaching for a custom transpiler/functional transpiler for simple pluralization/gender — use the `transloco-plugins` skill's messageformat (ICU) reference instead, it's purpose-built for that.
+A literal comma inside an argument is escaped with a backslash, which has to be doubled in JSON: `"[[ fnName(one\\, two, three) ]]"`. A single `\,` is invalid JSON.
+
+Don't write a transpiler or a function for plurals or gender. Use ICU messages: the messageformat reference of **transloco-plugins**.
