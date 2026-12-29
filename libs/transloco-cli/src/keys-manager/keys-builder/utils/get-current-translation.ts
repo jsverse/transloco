@@ -14,7 +14,7 @@ function parseJson(path: string): Translation {
 function parsePot(path: string) {
   try {
     const file = fs.readFileSync(path, 'utf8');
-    const parsed = po.parse(file, 'utf8');
+    const parsed = po.parse(file);
 
     if (!Object.keys(parsed.translations).length) {
       return {};

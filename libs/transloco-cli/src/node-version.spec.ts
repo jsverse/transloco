@@ -45,13 +45,14 @@ describe('node version', () => {
     it.each([
       ['22.0.0', false],
       ['22.17.9', false],
-      ['22.18.0', true],
+      ['22.21.9', false],
+      ['22.22.0', true],
       ['22.99.3', true],
       ['23.0.0', false],
       ['23.11.1', false],
       ['24.0.0', true],
       ['25.1.0', true],
-      ['v22.18.0', true],
+      ['v22.22.0', true],
     ])(
       `GIVEN Node %s
        WHEN it is checked against the range of the CLI

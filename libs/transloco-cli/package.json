@@ -58,7 +58,7 @@
   },
   "sideEffects": false,
   "engines": {
-    "node": "^22.18.0 || >=24"
+    "node": "^22.22.0 || >=24"
   },
   "publishConfig": {
     "access": "public"
@@ -87,14 +87,14 @@
     "@commander-js/extra-typings": "15.1.0",
     "@jsverse/angular-utils": "1.0.0-beta.6",
     "cheerio": "1.2.0",
-    "chokidar": "^5.0.0",
+    "chokidar": "^6.0.1",
     "cli-table3": "0.6.1",
     "commander": "15.1.0",
     "cosmiconfig": "10.0.1",
     "debug": "4.4.3",
     "find-duplicated-property-keys": "1.2.9",
     "flat": "6.0.1",
-    "gettext-parser": "8.0.0",
+    "gettext-parser": "10.0.4",
     "glob": "15.0.17",
     "jsonc-parser": "3.3.1",
     "yocto-spinner": "1.2.2"

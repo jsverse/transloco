@@ -13,7 +13,7 @@ npx transloco --help
 
 Every command has its own `--help`.
 
-It needs Node.js `^22.18.0 || >=24`. On any other version, every command (`--help` and `--version` included) and the bins of the tools it supersedes print one line saying so on stderr and exit with code `1`, before anything else runs.
+It needs Node.js `^22.22.0 || >=24`. On any other version, every command (`--help` and `--version` included) and the bins of the tools it supersedes print one line saying so on stderr and exit with code `1`, before anything else runs.
 
 ### Strict by design
 

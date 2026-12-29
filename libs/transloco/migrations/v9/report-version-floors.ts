@@ -4,7 +4,7 @@ import { Rule, SchematicContext, Tree } from '@angular-devkit/schematics';
 const REQUIRED_NODE_MAJOR = 22;
 
 /** The `engines.node` of the CLI packages as of v9, see {@link findVersionFloorWarnings}. */
-const REQUIRED_NODE_RANGE = '^22.18.0 || >=24';
+const REQUIRED_NODE_RANGE = '^22.22.0 || >=24';
 
 /** The CLI packages whose `engines.node` moved to {@link REQUIRED_NODE_RANGE}. */
 const NODE_PACKAGES = [
@@ -17,7 +17,10 @@ const NODE_PACKAGES = [
   '@jsverse/transloco-validator',
 ];
 
-/** The ones the range comes from: they read the Transloco config through cosmiconfig 10. */
+/**
+ * The ones the range comes from: they read the Transloco config through
+ * cosmiconfig 10, and watch files through chokidar 6 of `@jsverse/transloco-cli`.
+ */
 const TYPE_STRIPPING_PACKAGES = [
   '@jsverse/transloco-cli',
   '@jsverse/transloco-keys-manager',
@@ -40,8 +43,8 @@ const CLI_BACKED_PACKAGES = [
  * The warnings a Node `version` gets against the v9 floors, if any.
  *
  * cosmiconfig 10 loads TS configs with Node's own type stripping, unflagged
- * from 22.18 on, and declares 23 unsupported - hence the range rather than a
- * major. The packages that only run on `@jsverse/transloco-cli` share its
+ * from 22.18 on, and declares 23 unsupported, and chokidar 6 needs 22.22 -
+ * hence the range rather than a major. The packages that only run on `@jsverse/transloco-cli` share its
  * range, so they are reported along with it.
  */
 export function findVersionFloorWarnings(version: string): string[] {
@@ -51,17 +54,18 @@ export function findVersionFloorWarnings(version: string): string[] {
     return [
       `  ↳ Node ${version} detected. The Transloco CLI packages now require Node ${REQUIRED_NODE_RANGE}:\n` +
         `    ${NODE_PACKAGES.join(', ')}.\n` +
-        `    The watcher of transloco-scoped-libs also moved from chokidar 3 to 5 (ESM-only), which it now gets through @jsverse/transloco-cli.`,
+        `    The watcher of transloco-scoped-libs also moved from chokidar 3 to 6 (ESM-only), which it now gets through @jsverse/transloco-cli.`,
     ];
   }
 
-  const stripsTypes = major >= 24 || (major === 22 && minor >= 18);
-  if (stripsTypes) return [];
+  const inRange = major >= 24 || (major === 22 && minor >= 22);
+  if (inRange) return [];
 
   return [
     `  ↳ Node ${version} detected. These packages now require Node ${REQUIRED_NODE_RANGE}:\n` +
       `    ${TYPE_STRIPPING_PACKAGES.join(', ')}.\n` +
-      `    They load TS Transloco configs through cosmiconfig 10, which relies on Node's type stripping.\n` +
+      `    They load TS Transloco configs through cosmiconfig 10, which relies on Node's type stripping,\n` +
+      `    and watch files through chokidar 6, which needs Node 22.22.\n` +
       `    ${CLI_BACKED_PACKAGES.join(', ')} require the same range:\n` +
       `    they run on @jsverse/transloco-cli, which has it.`,
   ];

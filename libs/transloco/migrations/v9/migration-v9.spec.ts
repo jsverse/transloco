@@ -1707,7 +1707,7 @@ describe('findStrippingError', () => {
 });
 
 describe('findVersionFloorWarnings', () => {
-  it.each(['22.18.0', '22.20.1', '24.0.0', '26.1.0'])(
+  it.each(['22.22.0', '22.23.1', '24.0.0', '26.1.0'])(
     `GIVEN Node %s
       WHEN the floors are checked
       THEN nothing is reported`,
@@ -1716,17 +1716,17 @@ describe('findVersionFloorWarnings', () => {
     },
   );
 
-  it.each(['22.17.1', '23.11.0'])(
+  it.each(['22.17.1', '22.18.0', '22.21.9', '23.11.0'])(
     `GIVEN Node %s
       WHEN the floors are checked
       THEN the type stripping range is reported`,
     (version) => {
       const [warning] = findVersionFloorWarnings(version);
 
-      expect(warning).toContain('^22.18.0 || >=24');
+      expect(warning).toContain('^22.22.0 || >=24');
       expect(warning).toContain('@jsverse/transloco-utils');
       expect(warning).toContain(
-        'These packages now require Node ^22.18.0 || >=24:\n    @jsverse/transloco-cli,',
+        'These packages now require Node ^22.22.0 || >=24:\n    @jsverse/transloco-cli,',
       );
     },
   );
@@ -1739,7 +1739,7 @@ describe('findVersionFloorWarnings', () => {
       const warnings = findVersionFloorWarnings(version);
 
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toContain('^22.18.0 || >=24');
+      expect(warnings[0]).toContain('^22.22.0 || >=24');
       expect(warnings[0]).toContain(
         '@jsverse/transloco-optimize, @jsverse/transloco-schematics, @jsverse/transloco-validator require the same range',
       );
@@ -1752,7 +1752,7 @@ describe('findVersionFloorWarnings', () => {
       THEN the range the CLI packages require is reported`, () => {
     const [warning] = findVersionFloorWarnings('20.19.0');
 
-    expect(warning).toContain('Node ^22.18.0 || >=24');
+    expect(warning).toContain('Node ^22.22.0 || >=24');
     expect(warning).not.toContain('>=22');
   });
 
@@ -1765,10 +1765,10 @@ describe('findVersionFloorWarnings', () => {
 
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain(
-        'The Transloco CLI packages now require Node ^22.18.0 || >=24:',
+        'The Transloco CLI packages now require Node ^22.22.0 || >=24:',
       );
       expect(warnings[0]).toContain(
-        'moved from chokidar 3 to 5 (ESM-only), which it now gets through @jsverse/transloco-cli',
+        'moved from chokidar 3 to 6 (ESM-only), which it now gets through @jsverse/transloco-cli',
       );
       for (const name of [
         'cli',
