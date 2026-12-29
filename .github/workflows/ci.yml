@@ -62,7 +62,7 @@ jobs:
       contents: read
     strategy:
       matrix:
-        playwright: ['1.62.1']
+        playwright: ['1.66.1']
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v${{ matrix.playwright }}-noble

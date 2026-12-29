@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { buildTable } from '../keys-detective/build-table';
+import { mapDiffToKeys } from '../keys-detective/map-diff-to-keys';
 import { getLogger } from '../utils/logger';
 
 vi.mock('../utils/logger', () => {
@@ -168,5 +169,36 @@ describe('buildTable', () => {
 
     expect(exitSpy).not.toHaveBeenCalled();
     exitSpy.mockRestore();
+  });
+
+  it('should render a language with 150 missing keys without hanging', async () => {
+    // Given
+    const { mapDiffToKeys: actualMapDiffToKeys } = await vi.importActual<
+      typeof import('../keys-detective/map-diff-to-keys')
+    >('../keys-detective/map-diff-to-keys');
+    vi.mocked(mapDiffToKeys).mockImplementationOnce(actualMapDiffToKeys);
+    const missing = Array.from({ length: 150 }, (_, i) => ({
+      kind: 'N' as const,
+      path: [`feature.some.deeply.nested.key_${i}`],
+      rhs: 'val',
+    }));
+
+    // When
+    const start = performance.now();
+    buildTable({
+      langs: ['en'],
+      diffsPerLang: { en: { missing, extra: [] } },
+      addMissingKeys: true,
+      emitErrorOnExtraKeys: false,
+    });
+    const duration = performance.now() - start;
+
+    // Then
+    // cli-table3 > 0.6.1 lays out one tall cell super-linearly: tens of
+    // seconds at this size, minutes beyond (jsverse/transloco-keys-manager#255)
+    expect(duration).toBeLessThan(1000);
+    expect(getLogger().log).toHaveBeenCalledWith(
+      expect.stringContaining("'feature.some.deeply.nested.key_149'"),
+    );
   });
 });
