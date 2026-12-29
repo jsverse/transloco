@@ -5,20 +5,9 @@
   "projectType": "application",
   "targets": {
     "e2e": {
-      "executor": "@nx/playwright:playwright",
-      "outputs": [
-        "{workspaceRoot}/dist/.playwright/apps/transloco-playground-e2e"
-      ],
-      "options": {
-        "config": "apps/transloco-playground-e2e/playwright.config.ts"
-      },
       "configurations": {
         "ci": {}
       }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
     }
   },
   "tags": [],

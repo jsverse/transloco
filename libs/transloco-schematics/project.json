@@ -22,16 +22,14 @@
         ]
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
-    },
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": ["{workspaceRoot}/coverage/libs/transloco-schematics"],
-      "options": {
-        "configFile": "libs/transloco-schematics/vitest.config.ts"
-      }
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/tools/vitest/**/*",
+        { "env": "CI" },
+        { "externalDependencies": ["vitest"] }
+      ]
     }
   }
 }

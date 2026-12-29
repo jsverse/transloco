@@ -70,7 +70,10 @@
         }
       },
       "defaultConfiguration": "development",
-      "continuous": true
+      "continuous": true,
+      "readyWhen": {
+        "signal": true
+      }
     },
     "extract-i18n": {
       "executor": "@angular/build:extract-i18n",
@@ -78,16 +81,14 @@
         "buildTarget": "transloco-playground:build"
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
-    },
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": ["{workspaceRoot}/coverage/apps/transloco-playground"],
-      "options": {
-        "configFile": "apps/transloco-playground/vitest.config.ts"
-      }
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/tools/vitest/**/*",
+        { "env": "CI" },
+        { "externalDependencies": ["vitest"] }
+      ]
     }
   }
 }

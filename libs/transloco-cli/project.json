@@ -15,32 +15,27 @@
         "parallel": false
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
-    },
     "test": {
-      "executor": "@nx/vitest:test",
       "inputs": [
         "default",
         "^production",
         "{workspaceRoot}/tools/vitest/**/*",
         { "env": "CI" },
         "{workspaceRoot}/libs/transloco/migrations/v9/cli-scripts-table.ts",
-        "{workspaceRoot}/libs/transloco/src/lib/transloco-global-config.ts"
-      ],
-      "outputs": ["{workspaceRoot}/coverage/libs/transloco-cli"],
-      "options": {
-        "configFile": "libs/transloco-cli/vitest.config.ts"
-      }
+        "{workspaceRoot}/libs/transloco/src/lib/transloco-global-config.ts",
+        { "externalDependencies": ["vitest"] }
+      ]
     },
     "test-golden": {
-      "executor": "@nx/vitest:test",
       "dependsOn": ["build"],
       "cache": false,
-      "options": {
-        "configFile": "libs/transloco-cli/vitest.config.golden.ts"
-      }
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/tools/vitest/**/*",
+        { "env": "CI" },
+        { "externalDependencies": ["vitest"] }
+      ]
     }
   }
 }

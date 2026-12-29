@@ -46,22 +46,25 @@
       "executor": "nx:noop"
     },
     "test-library": {
-      "executor": "@nx/vitest:test",
-      "outputs": ["{workspaceRoot}/coverage/libs/transloco"],
       "options": {
-        "configFile": "libs/transloco/vitest.config.ts"
-      }
+        "config": "./vitest.config.ts"
+      },
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/tools/vitest/**/*",
+        { "env": "CI" },
+        { "externalDependencies": ["vitest"] }
+      ]
     },
     "test-schematics": {
-      "executor": "@nx/vitest:test",
-      "outputs": ["{workspaceRoot}/coverage/libs/transloco-schematics-spec"],
-      "options": {
-        "configFile": "libs/transloco/vitest.config.schematics.ts"
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/tools/vitest/**/*",
+        { "env": "CI" },
+        { "externalDependencies": ["vitest"] }
+      ]
     },
     "copy-readme": {
       "command": "cp README.md {projectRoot}/README.md",

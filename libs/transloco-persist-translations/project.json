@@ -23,17 +23,13 @@
       "defaultConfiguration": "production"
     },
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": [
-        "{workspaceRoot}/coverage/libs/transloco-persist-translations"
-      ],
-      "options": {
-        "configFile": "libs/transloco-persist-translations/vitest.config.ts"
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/tools/vitest/**/*",
+        { "env": "CI" },
+        { "externalDependencies": ["vitest"] }
+      ]
     },
     "copy-license": {
       "command": "cp LICENSE {projectRoot}/LICENSE",
