@@ -25,7 +25,7 @@
     "format:check": "nx format:check",
     "pre-commit": "node scripts/pre-commit.js && lint-staged --allow-empty",
     "release:pkg-pr-new": "pnpm dlx pkg-pr-new@0.0.54 publish './dist/libs/*'",
-    "lint:package-json": "eslint -c eslint.package-json.config.mjs package.json \"libs/*/package.json\""
+    "lint:package-json": "eslint --config eslint.package-json.config.mjs package.json \"libs/*/package.json\""
   },
   "config": {
     "commitizen": {
@@ -105,12 +105,12 @@
     "eslint": "^10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
-    "eslint-package-json": "1.0.0",
+    "eslint-package-json": "3.0.0",
     "eslint-plugin-import-x": "^4.20.5",
     "git-cz": "4.9.0",
     "husky": "^9.1.7",
-    "jsdom": "^30.0.1",
-    "jsonc-eslint-parser": "^2.4.2",
+    "jsdom": "^31.3.0",
+    "jsonc-eslint-parser": "^3.3.2",
     "lint-staged": "17.7.1",
     "memfs": "^4.80.1",
     "ng-packagr": "21.2.7",
@@ -121,7 +121,7 @@
     "tsdown": "0.23.13",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.78.0",
-    "verdaccio": "^6.9.2",
+    "verdaccio": "^7.2.1",
     "vite": "^8.4.6",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"
