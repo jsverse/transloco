@@ -25,11 +25,11 @@ Both migrations rewrite files in place and don't set Transloco up, so follow thi
 2. Set up Transloco. This writes the providers, the loader, the translation files and `transloco.config.ts`:
 
    ```bash
-   ng add @jsverse/transloco --langs en,es      # v8, stable
-   ng add @jsverse/transloco@next --langs en,es # v9
+   ng add @jsverse/transloco --langs en,es --skip-confirmation      # v8, stable
+   ng add @jsverse/transloco@next --langs en,es --skip-confirmation # v9
    ```
 
-   Pass `--ssr` for an SSR app, and `--project` in a workspace with several projects. For Nx, install the package and run `nx g @jsverse/transloco:ng-add`. Make sure the generated loader and `rootTranslationsPath` point to the folder that holds the app's translation files.
+   Without a terminal `ng add` fails unless `--skip-confirmation` is passed. Pass `--ssr` for an SSR app, and `--project` in a workspace with several projects. For Nx, install the package and run `nx g @jsverse/transloco:ng-add --project <name>`. Make sure the generated loader and `rootTranslationsPath` point to the folder that holds the app's translation files.
 
 3. Install the CLI: `npm install -D @jsverse/transloco-cli@next`. It needs Node.js `^22.18.0 || >=24`.
 4. Run the migration (below) and go through everything it printed. It lists what it left alone with file and line.

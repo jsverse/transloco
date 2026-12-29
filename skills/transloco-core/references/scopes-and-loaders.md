@@ -26,7 +26,7 @@ The namespace is the `alias`, or else the camel-cased scope name (`admin-page` b
 **Whether to write the namespace depends on the API:**
 
 - Template APIs (`t()`, pipe, attribute): always write it, as in `t('todos.title')`, or set `prefix: 'todos'`. Global keys work next to it.
-- `translateSignal()` / `translateObjectSignal()`: don't. They pick up the provided scope, the last one when there are several, and prefix the key themselves, so `translateSignal('title')` reads `todos.title` and `translateSignal('todos.title')` is a missing key. Pass `{ scope: 'shared' }` as the third argument to choose another scope.
+- `translateSignal()` / `translateObjectSignal()`: don't. They pick up the provided scope, the last one when there are several, and prefix the key themselves, so `translateSignal('title')` reads `todos.title` and `translateSignal('todos.title')` is a missing key. Pass a scope name as the third argument to choose another scope: `translateSignal('title', {}, 'shared')`. If the project runs `transloco extract`, pass it for the provided scope too, because the extractor doesn't see the provided one (**transloco-keys-manager**).
 - `selectTranslate()`: ignores the provided scope. Pass it, as in `selectTranslate('title', {}, 'todos')`, and leave the namespace out.
 
 So a **global** key read with `translateSignal()` in a component under a scope gets prefixed as well and isn't found. Read it in the template or with `selectTranslate(key)`. `scopes.autoPrefixKeys: false` (8.2+) turns prefixing off, but for the whole app.

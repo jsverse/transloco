@@ -69,10 +69,15 @@ Gotchas:
 
 Adds the keys used in the sources to the translation files. By default it merges: existing translations stay and new keys get a placeholder value (`Missing value for '<key>'`).
 
-It understands scopes from `provideTranslocoScope(...)` (written to the scope's folder), the `prefix` input (`prefix: 'dashboard'` with `t('title')` gives `dashboard.title`), aliases and static ternaries (`cond ? 'a' : 'b' | transloco`).
+It understands scopes from `provideTranslocoScope(...)` when a template key starts with the namespace (`t('admin.title')` goes to the scope's folder), the `prefix` input (`prefix: 'dashboard'` with `t('title')` gives `dashboard.title`), aliases and static ternaries (`(cond ? 'a' : 'b') | transloco`).
+
+Two kinds of calls it gets wrong:
+
+- `translateSignal('title')` under a provided scope is written to the **root** file, and so is one that gets a scope object (`{ scope: 'todos' }`), although both read `todos.title` at runtime. Pass the scope as a string, which works for both: `translateSignal('title', {}, 'todos')`. The same goes for `selectTranslate()`. When the scope has an inline loader, the string would bypass it, so keep the call and add a comment marker with the namespace, `t(todos.title)`.
+- `translateObjectSignal()`, `translateObject()` and `selectTranslateObject()` are not extracted. List the keys inside the object in a comment marker.
 
 - `--replace` discards existing translations. Never use it on files that hold real translations.
-- `--remove-extra-keys` deletes every key that isn't found in the sources, including keys that are only built at runtime. Mark those first, and check `transloco find` before running it.
+- `--remove-extra-keys` deletes every key that isn't found in the sources: keys built at runtime, keys read as an object, and scoped keys read with `translateSignal()` without a string scope (see above). Mark those first, and check `transloco find` before running it.
 - Params passed as a variable don't prevent extraction: `translate('key', this.params)` still extracts `key`. Only the param names are unknown, which matters just for `{{params}}` in `--default-value`.
 - It runs once and exits. To refresh keys during development, run it again, e.g. `"start": "transloco extract && ng serve"`.
 
@@ -110,7 +115,7 @@ Compares the translation files with the sources and reports, per file, missing k
 
 - Exits with `1` when keys are missing, so it works as a CI check as it is. Add `--emit-error-on-extra-keys` to exit with `2` on extra keys as well.
 - `--add-missing-keys` writes the missing keys instead of failing.
-- An "extra" key may be built at runtime. Look for that before deleting it.
+- An "extra" key may still be in use: built at runtime, read as an object, or read by a scoped `translateSignal()`. Look for that before deleting it.
 
 ## `transloco join` / `transloco split`
 
