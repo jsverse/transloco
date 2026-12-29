@@ -1,0 +1,20 @@
+Usage: transloco init [options]
+
+Prepare the project for the CLI: write the config, create the translation files
+and add the scripts
+
+Options:
+  -l, --langs <langs...>     The languages of the project (asked for when left
+                             out)
+  --translations-path <dir>  The folder of the translation files (asked for when
+                             left out)
+  --no-scripts               Don't add the i18n:extract and i18n:find scripts to
+                             package.json
+  -y, --yes                  Ask nothing: what was not given is `en` for the
+                             languages and the folder `ng add` picks for the
+                             translations (`public/i18n` with a `public` folder,
+                             else `<source root>/assets/i18n` when that folder
+                             exists, else `public/i18n` from Angular 18), and
+                             the files and scripts are added
+  --force                    Overwrite an existing transloco.config.ts
+  -h, --help                 Display help for the command

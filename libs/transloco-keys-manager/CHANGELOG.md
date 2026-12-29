@@ -1,3 +1,57 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+### 🩹 Fixes
+
+- **cli:** fail fast on old Node and fix langChange migration ([#1071](https://github.com/jsverse/transloco/pull/1071))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  **transloco:** move marker to @jsverse/transloco ([#1047](https://github.com/jsverse/transloco/pull/1047))
+- ⚠️  **transloco:** move config type to core, supersede utils ([#1046](https://github.com/jsverse/transloco/pull/1046))
+- **cli:** point the legacy tool bins at the transloco CLI ([#1045](https://github.com/jsverse/transloco/pull/1045))
+
+### 🩹 Fixes
+
+- **cli:** harden init and the config lookup errors ([#1054](https://github.com/jsverse/transloco/pull/1054))
+
+### ⚠️  Breaking Changes
+
+- **transloco:** move marker to @jsverse/transloco  ([#1047](https://github.com/jsverse/transloco/pull/1047))
+- **transloco:** move config type to core, supersede utils  ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.5 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  ship the CLI tool packages as ESM ([#1043](https://github.com/jsverse/transloco/pull/1043))
+
+### 🩹 Fixes
+
+- declare missing package deps and lint manifests ([#1033](https://github.com/jsverse/transloco/pull/1033))
+
+### 🔥 Performance
+
+- ⚠️  **cli:** replace chalk, ora and fs-extra ([#1044](https://github.com/jsverse/transloco/pull/1044))
+
+### ⚠️  Breaking Changes
+
+- **cli:** replace chalk, ora and fs-extra  ([#1044](https://github.com/jsverse/transloco/pull/1044))
+- ship the CLI tool packages as ESM  ([#1043](https://github.com/jsverse/transloco/pull/1043))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.4 (2026-09-26)
 
 ### 🚀 Features

@@ -1,6 +1,6 @@
 {
   "name": "@jsverse/transloco-optimize",
-  "version": "9.0.0-alpha.4",
+  "version": "9.0.0-alpha.7",
   "description": "Transloco optimization process for production environments",
   "license": "MIT",
   "repository": {
@@ -11,6 +11,7 @@
   "bugs": "https://github.com/jsverse/transloco/issues",
   "type": "module",
   "main": "src/lib/transloco-optimize.js",
+  "types": "src/lib/transloco-optimize.d.ts",
   "bin": {
     "transloco-optimize": "src/index.js"
   },
@@ -31,7 +32,7 @@
     "optimize"
   ],
   "dependencies": {
-    "@jsverse/transloco-cli": "^9.0.0-alpha.4",
+    "@jsverse/transloco-cli": "^9.0.0-alpha.7",
     "command-line-args": "6.0.2",
     "tslib": "^2.8.1"
   }

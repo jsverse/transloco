@@ -8,13 +8,16 @@ import { testPipeExtraction } from './template-extraction/pipe/pipe-spec';
 import { testDirectiveExtraction } from './template-extraction/directive/directive-spec';
 import { testNgContainerExtraction } from './template-extraction/ng-container/ng-container-spec';
 import { testNgTemplateExtraction } from './template-extraction/ng-template/ng-template-spec';
+import { testOutOfContainerExtraction } from './template-extraction/out-of-container/out-of-container-spec';
 import { testControlFlowExtraction } from './template-extraction/control-flow/control-flow-spec';
+import { testLetExtraction } from './template-extraction/let/let-spec';
 import { testBoundaryExtraction } from './template-extraction/boundary/boundary-spec';
 import { testPrefixExtraction } from './template-extraction/prefix/prefix-spec';
 import { testScopeExtraction } from './template-extraction/scope/scope-spec';
 import { testServiceExtraction } from './ts-extraction/service/service-spec';
 import { testPureFunctionExtraction } from './ts-extraction/pure-function/pure-function-spec';
 import { testMarkerExtraction } from './ts-extraction/marker/marker-spec';
+import { testMarkerMixedImportExtraction } from './ts-extraction/marker-mixed-import/marker-mixed-import-spec';
 import { testSignalExtraction } from './ts-extraction/signal/signal-spec';
 import { testInlineTemplateExtraction } from './ts-extraction/inline-template/inline-template-spec';
 import { testRouteTitleExtraction } from './ts-extraction/route-title/route-title-spec';
@@ -47,7 +50,11 @@ describe.each(formats)('buildTranslationFiles in %s', (fileFormat) => {
 
     testNgTemplateExtraction(fileFormat);
 
+    testOutOfContainerExtraction(fileFormat);
+
     testControlFlowExtraction(fileFormat);
+
+    testLetExtraction(fileFormat);
 
     testBoundaryExtraction(fileFormat);
 
@@ -62,6 +69,8 @@ describe.each(formats)('buildTranslationFiles in %s', (fileFormat) => {
     testPureFunctionExtraction(fileFormat);
 
     testMarkerExtraction(fileFormat);
+
+    testMarkerMixedImportExtraction(fileFormat);
 
     testSignalExtraction(fileFormat);
 

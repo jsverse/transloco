@@ -31,9 +31,13 @@ interface Allowed {
 /** What it takes to parse the arguments, print the help or the version and report an error. */
 const program: Allowed = {
   files: [
-    // The program, with the package.json it reads inlined.
     'bin.js',
     'chunks/errors.js',
+    // The program, that the bin loads once the Node.js version is checked.
+    'chunks/main.js',
+    // The check of the Node.js version, the first thing the bin does.
+    'chunks/node-version.js',
+    // The package.json it reads inlined.
     'chunks/package-info.js',
   ],
   packages: ['@commander-js/extra-typings', 'commander'],
@@ -42,7 +46,7 @@ const validate: Allowed = {
   files: [
     ...program.files,
     'chunks/commands/validate.js',
-    'chunks/validator.js',
+    'chunks/validate.js',
   ],
   packages: [...program.packages, 'find-duplicated-property-keys'],
 };
@@ -53,6 +57,94 @@ const optimize: Allowed = {
     'chunks/optimize.js',
   ],
   packages: [...program.packages, 'flat', 'glob'],
+};
+const translationFolders: Allowed = {
+  files: [
+    ...program.files,
+    'chunks/config-path.js',
+    'chunks/file-system.js',
+    'chunks/load-error.js',
+    'chunks/node-file-reader.js',
+    'chunks/real-path.js',
+    'chunks/translation-files.js',
+    'chunks/translation-folders.js',
+    'chunks/transloco-utils.js',
+  ],
+  packages: [...program.packages, 'cosmiconfig', 'env-paths'],
+};
+const join: Allowed = {
+  ...translationFolders,
+  files: [...translationFolders.files, 'chunks/commands/join.js'],
+};
+const split: Allowed = {
+  ...translationFolders,
+  files: [...translationFolders.files, 'chunks/commands/split.js'],
+};
+
+const migrate: Allowed = {
+  files: [
+    ...program.files,
+    'chunks/find-files.js',
+    'chunks/translation-files.js',
+    'chunks/translation-folders.js',
+  ],
+  packages: [...program.packages, 'glob'],
+};
+const migrateNgxTranslate: Allowed = {
+  ...migrate,
+  files: [
+    ...migrate.files,
+    'chunks/commands/migrate-ngx-translate.js',
+    'chunks/migrate-ngx-translate.js',
+    'chunks/style.js',
+  ],
+};
+const migrateAngularI18n: Allowed = {
+  ...migrate,
+  files: [
+    ...migrate.files,
+    'chunks/commands/migrate-angular-i18n.js',
+    'chunks/config-path.js',
+    'chunks/file-system.js',
+    'chunks/load-error.js',
+    'chunks/migrate-angular-i18n.js',
+    'chunks/migrate/angular-i18n/migrate-angular-i18n.js',
+    'chunks/peers.js',
+    'chunks/real-path.js',
+    'chunks/style.js',
+    'chunks/transloco-utils.js',
+  ],
+  // The templates are parsed with the compiler.
+  packages: [
+    ...migrate.packages,
+    'cosmiconfig',
+    'env-paths',
+    '@angular/compiler',
+  ],
+};
+
+/** Everything `init` loads to decide and to write. The questions are not in it: `@clack/prompts` is loaded when one is asked. */
+const init: Allowed = {
+  files: [
+    ...program.files,
+    'chunks/commands/init.js',
+    'chunks/file-system.js',
+    'chunks/load-error.js',
+    'chunks/real-path.js',
+    'chunks/resolve-project-base-path.js',
+    'chunks/style.js',
+    'chunks/translations-path.js',
+    'chunks/transloco-utils.js',
+    'chunks/validation.js',
+    'chunks/validators.utils.js',
+  ],
+  packages: [
+    ...program.packages,
+    'cosmiconfig',
+    'env-paths',
+    'glob',
+    'jsonc-parser',
+  ],
 };
 
 /** `.../node_modules/@scope/name/lib/a.js` => `@scope/name`, for a pnpm store path as well. */
@@ -88,6 +180,34 @@ describe.skipIf(Boolean(process.env['TRANSLOCO_BIN']))(
       );
       fs.writeFileSync(path.join(dir, 'en.json'), '{"a": {"b": "c"}}');
       fs.writeFileSync(path.join(dir, 'dist', 'en.json'), '{"a": {"b": "c"}}');
+      fs.mkdirSync(path.join(dir, 'i18n', 'scope'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'i18n', 'es.json'), '{"a": "b"}');
+      fs.writeFileSync(
+        path.join(dir, 'i18n', 'scope', 'es.json'),
+        '{"c": "d"}',
+      );
+      fs.mkdirSync(path.join(dir, 'split-i18n', 'scope'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'split-i18n', 'es.json'), '');
+      fs.writeFileSync(path.join(dir, 'split-i18n', 'scope', 'es.json'), '');
+      fs.mkdirSync(path.join(dir, 'migrate-ngx'));
+      fs.writeFileSync(
+        path.join(dir, 'migrate-ngx', 'a.html'),
+        `<p>{{ 'a' | translate }}</p>`,
+      );
+      fs.writeFileSync(
+        path.join(dir, 'migrate-ngx', 'a.ts'),
+        `import { TranslateService } from '@ngx-translate/core';`,
+      );
+      fs.mkdirSync(path.join(dir, 'migrate-ng'));
+      fs.writeFileSync(
+        path.join(dir, 'migrate-ng', 'a.html'),
+        `<p i18n>One</p>`,
+      );
+      fs.mkdirSync(path.join(dir, 'joined'));
+      fs.writeFileSync(
+        path.join(dir, 'joined', 'es.json'),
+        '{"a": "b", "scope": {"c": "d"}}',
+      );
     });
 
     afterAll(() => {
@@ -165,6 +285,14 @@ describe.skipIf(Boolean(process.env['TRANSLOCO_BIN']))(
         ['validate', '--help'],
         ['optimize', '--help'],
         ['scoped-libs', '--help'],
+        ['join', '--help'],
+        ['split', '--help'],
+        ['migrate', '--help'],
+        ['migrate', 'ngx-translate', '--help'],
+        ['migrate', 'angular-i18n', '--help'],
+        ['init', '--help'],
+        ['help', 'init'],
+        ['help', 'migrate', 'ngx-translate'],
       ].map((args) => [args.join(' '), args] as const),
     )(
       `GIVEN the arguments "%s"
@@ -187,6 +315,11 @@ describe.skipIf(Boolean(process.env['TRANSLOCO_BIN']))(
         ['extract', '-c=transloco.config.js'],
         ['optimize', ''],
         ['translate'],
+        ['migrate', 'translate'],
+        ['migrate', 'angular-i18n'],
+        ['migrate', 'ngx-translate', '--langs', 'en'],
+        ['init', '--config', 'a'],
+        ['init', '--translations-path', ''],
       ].map((args) => [JSON.stringify(args), args] as const),
     )(
       `GIVEN the rejected arguments %s
@@ -219,6 +352,88 @@ describe.skipIf(Boolean(process.env['TRANSLOCO_BIN']))(
       expect(unexpected(loaded, optimize)).toEqual(nothing);
       expect(loaded.files).toEqual([...optimize.files].sort());
       expect(loaded.status).toBe(0);
+    });
+
+    it(`GIVEN a folder of translation files
+        WHEN the built bin joins them
+        THEN it loads the core on top of the program, and nothing else`, () => {
+      const loaded = run('join', '--translations-path', 'i18n');
+
+      expect(unexpected(loaded, join)).toEqual(nothing);
+      expect(loaded.files).toEqual([...join.files].sort());
+      expect(loaded.status).toBe(0);
+    });
+
+    it(`GIVEN joined translation files
+        WHEN the built bin splits them
+        THEN it loads the core on top of the program, and nothing else`, () => {
+      const loaded = run(
+        'split',
+        '--translations-path',
+        'split-i18n',
+        '--source',
+        'joined',
+      );
+
+      expect(unexpected(loaded, split)).toEqual(nothing);
+      expect(loaded.files).toEqual([...split.files].sort());
+      expect(loaded.status).toBe(0);
+    });
+
+    it(`GIVEN a folder of sources
+        WHEN the built bin migrates it from ngx-translate
+        THEN it loads the migration on top of the program, and nothing else`, () => {
+      const loaded = run('migrate', 'ngx-translate', '--input', 'migrate-ngx');
+
+      expect(unexpected(loaded, migrateNgxTranslate)).toEqual(nothing);
+      expect(loaded.files).toEqual([...migrateNgxTranslate.files].sort());
+      expect(loaded.status).toBe(0);
+    });
+
+    it(`GIVEN a folder of templates
+        WHEN the built bin migrates it from the Angular i18n
+        THEN it loads the migration on top of the program, and nothing else`, () => {
+      const loaded = run(
+        'migrate',
+        'angular-i18n',
+        '--input',
+        'migrate-ng',
+        '--translations-path',
+        'migrate-i18n',
+        '--langs',
+        'en',
+      );
+
+      expect(unexpected(loaded, migrateAngularI18n)).toEqual(nothing);
+      expect(loaded.files).toEqual([...migrateAngularI18n.files].sort());
+      expect(loaded.status).toBe(0);
+    });
+
+    it(`GIVEN a folder
+        WHEN the built bin runs init with --yes
+        THEN it loads what init decides and writes with on top of the program, and no questions`, () => {
+      fs.mkdirSync(path.join(dir, 'init-yes'));
+
+      const loaded = run('--cwd', 'init-yes', 'init', '--yes');
+
+      expect(unexpected(loaded, init)).toEqual(nothing);
+      expect(loaded.files).toEqual([...init.files].sort());
+      expect(loaded.status).toBe(0);
+      expect(
+        fs.existsSync(path.join(dir, 'init-yes', 'src/assets/i18n/en.json')),
+      ).toBe(true);
+    });
+
+    it(`GIVEN no terminal
+        WHEN the built bin runs init without --yes
+        THEN it is refused without loading the questions`, () => {
+      fs.mkdirSync(path.join(dir, 'init-no-tty'));
+
+      const loaded = run('--cwd', 'init-no-tty', 'init');
+
+      expect(unexpected(loaded, init)).toEqual(nothing);
+      expect(loaded.stderr).toContain('needs a terminal');
+      expect(loaded.status).toBe(1);
     });
 
     it(`GIVEN the extract command

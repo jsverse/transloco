@@ -86,7 +86,7 @@ export function createProgram() {
   )
     .option(
       '-o, --output <path>',
-      'The target directory for all generated translation files',
+      'The target directory for all generated translation files (defaults to `keysManager.output` of the config, then to its translations folder, `keysManager.translationsPath` or else `rootTranslationsPath`, then to `<source root>/assets/i18n`)',
     )
     .option('-l, --langs <langs...>', 'The languages files to generate')
     .option(
@@ -132,10 +132,11 @@ export function createProgram() {
     )
     .helpOption(helpFlags, helpDescription)
     .argument('<files...>', 'The translation files to validate')
-    .action(async (files) => {
+    .option('--check-braces', 'Check for unbalanced curly braces')
+    .action(async (files, options) => {
       const { runValidate } = await import('./commands/validate');
 
-      runValidate(files);
+      runValidate(files, options.checkBraces === true);
     });
 
   program
@@ -196,11 +197,154 @@ export function createProgram() {
       await runScopedLibs(options);
     });
 
+  program
+    .command('join')
+    .description(
+      'Join the translation files of all scopes into one file per language',
+    )
+    .helpOption(helpFlags, helpDescription)
+    .option(
+      '--translations-path <dir>',
+      'The folder of the root translation files (defaults to `rootTranslationsPath` of the config)',
+    )
+    .option(
+      '-o, --out-dir <dir>',
+      'The folder the joined files are written to, it is emptied first',
+      'dist-i18n',
+    )
+    .option(
+      '--default-lang <lang>',
+      'The default language of the project (defaults to `defaultLang` of the config)',
+    )
+    .option(
+      '--include-default-lang',
+      'Join the default language as well, it is left out otherwise',
+    )
+    .option('-c, --config <path>', 'Path to a custom transloco config')
+    .action(async (options) => {
+      const { runJoin } = await import('./commands/join');
+
+      runJoin(options);
+    });
+
+  program
+    .command('split')
+    .description('Split joined translation files back into the scope folders')
+    .helpOption(helpFlags, helpDescription)
+    .option(
+      '--translations-path <dir>',
+      'The folder of the root translation files (defaults to `rootTranslationsPath` of the config)',
+    )
+    .option(
+      '--source <dir>',
+      'The folder holding the joined translation files',
+      'dist-i18n',
+    )
+    .option('-c, --config <path>', 'Path to a custom transloco config')
+    .action(async (options) => {
+      const { runSplit } = await import('./commands/split');
+
+      runSplit(options);
+    });
+
+  const migrate = program
+    .command('migrate')
+    .description('Migrate a project to Transloco')
+    .helpOption(helpFlags, helpDescription);
+
+  migrate
+    .command('ngx-translate')
+    .description(
+      'Migrate the HTML and TS files from ngx-translate. Rewrites the files in place; commit your work first.',
+    )
+    .helpOption(helpFlags, helpDescription)
+    .option(
+      '-i, --input <dir>',
+      'The folder holding the files to migrate',
+      'src/app',
+    )
+    .action(async (options) => {
+      const { runMigrateNgxTranslate } =
+        await import('./commands/migrate-ngx-translate');
+
+      runMigrateNgxTranslate(options);
+    });
+
+  migrate
+    .command('angular-i18n')
+    .description(
+      'Migrate the HTML templates from the Angular i18n and create their translation files. Rewrites the files in place; commit your work first.',
+    )
+    .helpOption(helpFlags, helpDescription)
+    .option(
+      '-i, --input <dir>',
+      'The folder holding the templates to migrate',
+      'src/app',
+    )
+    .option(
+      '--translations-path <dir>',
+      'The folder the translation files are written to (defaults to `rootTranslationsPath` of the config, else the folder `transloco init` picks: `public/i18n` with a `public` folder, else `<source root>/assets/i18n` when that folder exists, else `public/i18n` from Angular 18)',
+    )
+    .requiredOption(
+      '-l, --langs <langs...>',
+      'The languages to create a translation file for',
+    )
+    .option('-c, --config <path>', 'Path to a custom transloco config')
+    .action(async (options) => {
+      const { runMigrateAngularI18n } =
+        await import('./commands/migrate-angular-i18n');
+
+      await runMigrateAngularI18n(options);
+    });
+
+  program
+    .command('init')
+    .description(
+      'Prepare the project for the CLI: write the config, create the translation files and add the scripts',
+    )
+    .helpOption(helpFlags, helpDescription)
+    .option(
+      '-l, --langs <langs...>',
+      'The languages of the project (asked for when left out)',
+    )
+    .option(
+      '--translations-path <dir>',
+      'The folder of the translation files (asked for when left out)',
+    )
+    .option(
+      '--no-scripts',
+      `Don't add the i18n:extract and i18n:find scripts to package.json`,
+    )
+    .option(
+      '-y, --yes',
+      'Ask nothing: what was not given is `en` for the languages and the folder `ng add` picks for the translations (`public/i18n` with a `public` folder, else `<source root>/assets/i18n` when that folder exists, else `public/i18n` from Angular 18), and the files and scripts are added',
+    )
+    .option('--force', 'Overwrite an existing transloco.config.ts')
+    .action(async (options) => {
+      const { runInit } = await import('./commands/init');
+
+      await runInit(options);
+    });
+
   // Last, so that it covers every command and option declared above.
   enforceOptionRules(program);
 
   return program;
 }
+
+/**
+ * The commands an option's rules are about, for the options that mean
+ * something else elsewhere: the `--input` of the keys manager is a comma
+ * separated list of paths, the one of `migrate` is a single folder. The
+ * `--langs` of `init` and `migrate` are checked by the commands themselves.
+ */
+const ruleScope: Record<string, ReadonlySet<string>> = {
+  input: new Set(['extract', 'find']),
+  langs: new Set(['extract']),
+};
+
+const inRuleScope = (command: CommandUnknownOpts, name: string) =>
+  ruleScope[name]?.has(command.name()) ?? true;
 
 /** What to do instead of repeating an option, for the ones that have an answer. */
 const repeatHints: Record<string, string> = {
@@ -223,6 +367,30 @@ const valueProblems: Record<string, (value: string) => string | undefined> = {
       ? 'holds an empty path. Separate the paths with a single comma, e.g. --input src/app,projects/ui/src'
       : undefined,
 };
+
+/**
+ * What is wrong with the values of a variadic option, which are judged
+ * together once they are all parsed, see `enforceOptionRules`.
+ */
+const valuesProblems: Record<string, (values: string[]) => string | undefined> =
+  {
+    // A language is the name of the file written for it, which `en,es` would be
+    // one of. The several languages are separate arguments, and the example is
+    // made of all that was typed, so `--langs en, es` loses none.
+    langs: (values) => {
+      const joined = values.find((value) => value.includes(','));
+
+      if (joined === undefined) return undefined;
+
+      const separate = values
+        .flatMap((value) => value.split(','))
+        .map((lang) => lang.trim())
+        .filter(Boolean)
+        .join(' ');
+
+      return `argument '${joined}' holds a comma. Separate the languages with spaces${separate ? `, e.g. --langs ${separate}` : ''}`;
+    },
+  };
 
 /**
  * Holds every option that takes a value, of the command and of all the
@@ -250,12 +418,13 @@ function enforceOptionRules(command: CommandUnknownOpts) {
 
     const name = option.name();
     const flags = `option '${option.flags}'`;
+    const scoped = inRuleScope(command, name);
     let given = false;
 
     command.on(`option:${name}`, (value: unknown) => {
       if (given && !option.variadic) {
         command.error(
-          `error: ${flags} was given more than once.${repeatHints[name] ?? ''}`,
+          `error: ${flags} was given more than once.${(scoped && repeatHints[name]) || ''}`,
         );
       }
 
@@ -267,12 +436,24 @@ function enforceOptionRules(command: CommandUnknownOpts) {
         command.error(`error: ${flags} argument cannot be empty`);
       }
 
-      const problem = valueProblems[name]?.(value);
+      const problem = scoped ? valueProblems[name]?.(value) : undefined;
 
       if (problem) {
         command.error(`error: ${flags} argument '${value}' ${problem}`);
       }
     });
+
+    const valuesProblem = scoped ? valuesProblems[name] : undefined;
+
+    // The values that follow are not parsed yet when one of them comes in
+    if (valuesProblem) {
+      command.hook('preAction', () => {
+        const values = command.getOptionValue(option.attributeName());
+        const problem = Array.isArray(values) && valuesProblem(values);
+
+        if (problem) command.error(`error: ${flags} ${problem}`);
+      });
+    }
   }
 
   // The rules above see the values commander parsed. The ones below need the
@@ -349,7 +530,9 @@ function isHelpRequest(command: CommandUnknownOpts, token: string) {
  * arguments: a subcommand is looked for as long as the command knows all that
  * stands before it. `--frobnicate extract -h` and `translate -h` therefore
  * ask for the help of the program, and `help extract -h` for the one of
- * `extract`, as `help extract` does.
+ * `extract`, as `help extract` does. The names behind the one of a command
+ * with subcommands ask for the help of a subcommand: `help migrate
+ * ngx-translate`.
  *
  * @returns the names leading from this command to the one whose help is asked
  * for, none when it's its own, and `undefined` when there is no request
@@ -378,6 +561,13 @@ function helpRequestPath(
       );
 
       if (subcommand) {
+        // Commander's help command stops at the first name. The names behind
+        // it ask for the help of a command further down.
+        const deeper =
+          token === helpCommand ? subcommandPath(subcommand, below) : [];
+
+        if (deeper.length) return [subcommand.name(), ...deeper];
+
         const path = helpRequestPath(subcommand, below);
 
         return path && [subcommand.name(), ...path];
@@ -407,6 +597,22 @@ function helpRequestPath(
   }
 
   return undefined;
+}
+
+/** The names of the commands below the command that the arguments lead through, as far as they do. */
+function subcommandPath(
+  command: CommandUnknownOpts,
+  args: readonly string[],
+): string[] {
+  const [name, ...rest] = args;
+  const subcommand = command.commands.find(
+    (candidate) =>
+      candidate.name() === name || candidate.aliases().includes(name),
+  );
+
+  return subcommand
+    ? [subcommand.name(), ...subcommandPath(subcommand, rest)]
+    : [];
 }
 
 /**

@@ -119,4 +119,35 @@ describe('translateObject', () => {
       ]);
     }));
   });
+
+  describe('The translation contains prototype keys', () => {
+    const marker = 'translocoPolluted';
+    const shapes: Record<string, string> = {
+      'a nested __proto__ key': `{"__proto__":{"${marker}":"x"}}`,
+      'a nested constructor.prototype key': `{"constructor":{"prototype":{"${marker}":"x"}}}`,
+      'a dotted __proto__ key': `{"__proto__.${marker}":"x"}`,
+      'a dotted constructor.prototype key': `{"constructor.prototype.${marker}":"x"}`,
+    };
+
+    afterEach(() => {
+      delete (Object.prototype as Record<string, unknown>)[marker];
+    });
+
+    for (const [name, group] of Object.entries(shapes)) {
+      it(`GIVEN a translation group with ${name}
+          WHEN calling translateObject with the group key
+          THEN should not pollute Object.prototype`, fakeAsync(() => {
+        loadLang(service);
+        service.setTranslation(
+          JSON.parse(`{"polluting":{"title":"safe",${group.slice(1)}}`),
+          'en',
+        );
+
+        const translated = service.translateObject('polluting');
+
+        expect(({} as Record<string, unknown>)[marker]).toBeUndefined();
+        expect(translated.title).toBe('safe');
+      }));
+    }
+  });
 });

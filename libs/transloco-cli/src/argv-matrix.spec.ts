@@ -26,6 +26,11 @@ const runners = vi.hoisted(() => ({
   runValidate: vi.fn(),
   runOptimize: vi.fn(),
   runScopedLibs: vi.fn(),
+  runJoin: vi.fn(),
+  runSplit: vi.fn(),
+  runMigrateNgxTranslate: vi.fn(),
+  runMigrateAngularI18n: vi.fn(),
+  runInit: vi.fn(),
 }));
 
 vi.mock('./commands/extract', () => ({ runExtract: runners.runExtract }));
@@ -39,6 +44,15 @@ vi.mock('./commands/optimize', () => ({
 vi.mock('./commands/scoped-libs', () => ({
   runScopedLibs: runners.runScopedLibs,
 }));
+vi.mock('./commands/join', () => ({ runJoin: runners.runJoin }));
+vi.mock('./commands/split', () => ({ runSplit: runners.runSplit }));
+vi.mock('./commands/migrate-ngx-translate', () => ({
+  runMigrateNgxTranslate: runners.runMigrateNgxTranslate,
+}));
+vi.mock('./commands/migrate-angular-i18n', () => ({
+  runMigrateAngularI18n: runners.runMigrateAngularI18n,
+}));
+vi.mock('./commands/init', () => ({ runInit: runners.runInit }));
 
 interface OptionInfo {
   /** The commands leading to the option, none for a program option. */
@@ -49,6 +63,8 @@ interface OptionInfo {
   long: string;
   short?: string;
   variadic: boolean;
+  /** A flag that is on by default and turned off by typing it, `--no-scripts`. */
+  negate: boolean;
   /** Two values the option accepts. */
   samples: [string, string];
   /** The arguments the command needs next to the option to be runnable. */
@@ -62,6 +78,8 @@ interface Shape {
   values?: Array<[OptionInfo, string]>;
   /** The flags typed: when the command runs, each of them has to be on. */
   flags?: OptionInfo[];
+  /** Validate is variadic: these tokens must reach the runner as file operands. */
+  validateFiles?: { files: string[]; checkBraces: boolean };
   /** What was typed can't be honoured at all, so running is always wrong. */
   impossible?: boolean;
   /** What stdout starts with when the help or the version was asked for: nothing runs and the exit code is 0. */
@@ -96,15 +114,23 @@ function readOptions(
           long: option.long as string,
           short: option.short,
           variadic: option.variadic,
+          negate: option.negate,
           samples: (choices
             ? [choices[0], choices[1] ?? choices[0]]
             : name === 'cwd'
               ? [os.tmpdir(), os.homedir()]
               : ['alpha', 'beta/gamma']) as [string, string],
-          // An argument named like the option is the same setting given the other way
-          operands: command.registeredArguments
-            .filter((argument) => argument.name() !== name)
-            .map((argument) => `${argument.name()}-operand`),
+          operands: [
+            // An argument named like the option is the same setting given the other way
+            ...command.registeredArguments
+              .filter((argument) => argument.name() !== name)
+              .map((argument) => `${argument.name()}-operand`),
+            // An option that has to be given is part of a command line that runs
+            ...command.options
+              .filter(({ mandatory }) => mandatory)
+              .filter((other) => other !== option)
+              .flatMap((other) => [other.long as string, 'alpha']),
+          ],
         },
       };
     });
@@ -128,6 +154,10 @@ function readOptions(
 }
 
 const discovered = readOptions(createProgram());
+
+/** The `--input` of the keys manager is a comma separated list of paths, the one of `migrate` is a folder. */
+const isPathList = ({ path, name }: OptionInfo) =>
+  name === 'input' && ['extract', 'find'].includes(path[0]);
 const samePath = (a: OptionInfo, b: OptionInfo) =>
   a.path.join(' ') === b.path.join(' ');
 
@@ -494,7 +524,7 @@ function shapesOfValueOption(option: OptionInfo): Shape[] {
   }
 
   // Lists
-  if (option.name === 'input') {
+  if (isPathList(option)) {
     for (const value of [
       'a,b',
       'a,',
@@ -551,10 +581,14 @@ function shapesOfFlag(flag: OptionInfo): Shape[] {
   add('long=true', [`${long}=true`], on);
   add('long=false', [`${long}=false`], never);
   add('long=', [`${long}=`], never);
-  add('long, then false', [long, 'false'], never);
-  add('long, then true', [long, 'true'], never);
+  const validateOperands = (operand: string, checkBraces: boolean) =>
+    flag.path.length === 1 && flag.path[0] === 'validate'
+      ? { validateFiles: { files: [...flag.operands, operand], checkBraces } }
+      : never;
+  add('long, then false', [long, 'false'], validateOperands('false', true));
+  add('long, then true', [long, 'true'], validateOperands('true', true));
   add('negated', [`--no-${name}`], never);
-  add('after --', ['--', long], never);
+  add('after --', ['--', long], validateOperands(long, false));
   add('upper case', [long.toUpperCase()], never);
   if (camelCase !== long) add('camelCase', [camelCase], never);
   if (short) {
@@ -789,21 +823,42 @@ function withHelpRequest(shapes: Shape[]): Shape[] {
   return shapes.flatMap(({ group, args }) => {
     const end = args.includes('--') ? args.indexOf('--') : args.length;
     const nameAt = args.slice(0, end).findIndex(isCommand);
+    const named = tree.commands.find(
+      (command) => command.name() === args[nameAt],
+    ) as CommandUnknownOpts;
+    // The commands a command line starts with: `migrate`, then `ngx-translate`
+    const chain: CommandUnknownOpts[] = [];
+
+    for (let current = tree, index = 0; nameAt === 0 && index < end; index++) {
+      const next = current.commands.find(
+        (command) => command.name() === args[index],
+      );
+
+      if (!next) break;
+
+      chain.push(next);
+      current = next;
+    }
 
     return Array.from({ length: end + 1 }, (_, position) => {
       const inProgram = nameAt === -1 || position <= nameAt;
-      const named = tree.commands.find(
-        (command) => command.name() === args[nameAt],
-      ) as CommandUnknownOpts;
-      // A request in front of the name of the command is one for the help of
-      // the program, and one after a command line starting with that name is
-      // for the help of the command. After options of the program it depends
-      // on them, which is left to the rule to tell.
-      const path = inProgram ? [] : nameAt === 0 ? [named.name()] : undefined;
-      const { long, short } = helpOptionOf(inProgram ? tree : named);
+      // The commands named before the request: a request in front of the name
+      // of the command is one for the help of the program, and one after a
+      // command line starting with that name is for the help of the command, or
+      // of the subcommand when it stands behind the name of that one. After
+      // options of the program it depends on them, which is left to the rule to
+      // tell.
+      const above = chain.slice(0, position);
+      const path = inProgram
+        ? []
+        : nameAt === 0
+          ? above.map((command) => command.name())
+          : undefined;
+      const owner = inProgram ? tree : (above.at(-1) ?? named);
+      const { long, short } = helpOptionOf(owner);
       const letter = short.slice(1);
       const [flag = letter] = path
-        ? (inProgram ? tree : named).options.flatMap((option) =>
+        ? owner.options.flatMap((option) =>
             option.short && !takesValue(option) ? [option.short.slice(1)] : [],
           )
         : [];
@@ -941,13 +996,28 @@ describe('argv matrix', () => {
       return `ran ${ran.length} commands`;
     }
 
-    const argument = ran[0].mock.calls[0][0] as Record<string, unknown>;
+    const [first, second] = ran[0].mock.calls[0];
+    if (shape.validateFiles) {
+      const { files, checkBraces } = shape.validateFiles;
+      if (
+        ran[0] !== runners.runValidate ||
+        JSON.stringify(first) !== JSON.stringify(files) ||
+        second !== checkBraces
+      ) {
+        return 'did not pass the expected file operands and brace-check setting to validate';
+      }
+    }
+
+    const argument: Record<string, unknown> =
+      ran[0] === runners.runValidate
+        ? { checkBraces: second }
+        : (first as Record<string, unknown>);
 
     for (const [option, value] of shape.values ?? []) {
       const actual = received(option, argument);
       const honoured = option.variadic
         ? Array.isArray(actual) && actual.includes(value)
-        : option.name === 'input'
+        : isPathList(option)
           ? JSON.stringify(actual) === JSON.stringify(value.split(','))
           : actual === value;
 
@@ -957,7 +1027,8 @@ describe('argv matrix', () => {
     }
 
     for (const flag of shape.flags ?? []) {
-      if (argument[flag.key] !== true) {
+      // Typing a negated flag turns its setting off
+      if (argument[flag.key] !== !flag.negate) {
         return `ran without ${flag.long}`;
       }
     }
@@ -979,13 +1050,19 @@ describe('argv matrix', () => {
         '',
         'extract',
         'find',
+        'validate',
         'optimize',
         'scoped-libs',
+        'join',
+        'split',
+        'migrate ngx-translate',
+        'migrate angular-i18n',
+        'init',
       ]),
     );
-    expect(discovered.values.length).toBeGreaterThanOrEqual(19);
-    expect(discovered.flags.length).toBeGreaterThanOrEqual(10);
-    expect(countOf(matrix)).toBeGreaterThan(2800);
+    expect(discovered.values.length).toBeGreaterThanOrEqual(26);
+    expect(discovered.flags.length).toBeGreaterThanOrEqual(13);
+    expect(countOf(matrix)).toBeGreaterThan(3600);
   });
 
   it(`GIVEN the command lines of the matrix
@@ -1007,7 +1084,7 @@ describe('argv matrix', () => {
         .map(({ args }) => args),
     ).toEqual([]);
     expect(asking.length).toBeGreaterThanOrEqual(countOf(helpMatrix));
-    expect(countOf(helpMatrix)).toBeGreaterThan(40_000);
+    expect(countOf(helpMatrix)).toBeGreaterThan(50_000);
   });
 
   it.each(matrix.map(({ title, shapes }) => [title, shapes] as const))(

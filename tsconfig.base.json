@@ -17,14 +17,26 @@
       "@jsverse/transloco": ["./libs/transloco/src/index.ts"],
       "@jsverse/transloco/router": ["./libs/transloco/router/src/index.ts"],
       "@jsverse/transloco-cli": ["./libs/transloco-cli/src/index.ts"],
+      "@jsverse/transloco-cli/internal/deprecation": [
+        "./libs/transloco-cli/src/deprecation/index.ts"
+      ],
       "@jsverse/transloco-cli/internal/keys-manager": [
         "./libs/transloco-cli/src/keys-manager/index.ts"
+      ],
+      "@jsverse/transloco-cli/internal/migrate": [
+        "./libs/transloco-cli/src/migrate/index.ts"
+      ],
+      "@jsverse/transloco-cli/internal/node-check": [
+        "./libs/transloco-cli/src/node-check.ts"
       ],
       "@jsverse/transloco-cli/internal/optimize": [
         "./libs/transloco-cli/src/optimize/index.ts"
       ],
       "@jsverse/transloco-cli/internal/scoped-libs": [
         "./libs/transloco-cli/src/scoped-libs/index.ts"
+      ],
+      "@jsverse/transloco-cli/internal/translation-files": [
+        "./libs/transloco-cli/src/translation-files/index.ts"
       ],
       "@jsverse/transloco-cli/internal/validator": [
         "./libs/transloco-cli/src/validator/index.ts"
@@ -48,9 +60,6 @@
       ],
       "@jsverse/transloco-preload-langs": [
         "./libs/transloco-preload-langs/src/index.ts"
-      ],
-      "@jsverse/transloco-schematics": [
-        "./libs/transloco-schematics/src/index.ts"
       ],
       "@jsverse/transloco-scoped-libs": [
         "./libs/transloco-scoped-libs/src/index.ts"

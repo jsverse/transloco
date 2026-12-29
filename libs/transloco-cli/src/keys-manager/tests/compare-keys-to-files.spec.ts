@@ -31,10 +31,6 @@ vi.mock('../utils/file.utils', () => ({
   writeFile: vi.fn(),
 }));
 
-vi.mock('../../config', () => ({
-  getGlobalConfig: () => ({ scopePathMap: {} }),
-}));
-
 describe('compareKeysToFiles', () => {
   const mockBuildTable = vi.mocked(buildTable);
   const mockNormalizedGlob = vi.mocked(normalizedGlob);
@@ -179,6 +175,54 @@ describe('compareKeysToFiles', () => {
     );
   });
 
+  it('should compare the files of a scope to the keys extracted for it when the scope has a path in scopePathMap', () => {
+    mockNormalizedGlob.mockImplementation(((pattern: string) =>
+      pattern === 'libs/admin/i18n/*.json'
+        ? ['libs/admin/i18n/en.json']
+        : []) as any);
+    mockReadFile.mockImplementation(((path: string, opts?: any) => {
+      if (opts?.parse) return { key: 'value' };
+      return '{"key":"value"}';
+    }) as any);
+
+    compareKeysToFiles({
+      scopeToKeys: {
+        __global: {},
+        admin: { key: 'value', newKey: 'new' },
+      },
+      translationsPath: '/tmp/i18n',
+      addMissingKeys: false,
+      emitErrorOnExtraKeys: false,
+      fileFormat: 'json',
+      unflat: false,
+      scopePathMap: { admin: 'libs/admin/i18n' },
+    });
+
+    expect(mockBuildTable).toHaveBeenCalledWith(
+      expect.objectContaining({
+        langs: ['admin/en'],
+        diffsPerLang: expect.objectContaining({
+          'admin/en': expect.objectContaining({
+            missing: [expect.objectContaining({ path: ['newKey'] })],
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('should leave the scoped files alone when no scopePathMap is given', () => {
+    compareKeysToFiles({
+      scopeToKeys: { __global: {}, admin: { key: 'value' } },
+      translationsPath: '/tmp/i18n',
+      addMissingKeys: false,
+      emitErrorOnExtraKeys: false,
+      fileFormat: 'json',
+      unflat: false,
+    });
+
+    expect(mockNormalizedGlob).not.toHaveBeenCalled();
+  });
+
   it('should unflatten translation before writing when unflat is true', () => {
     mockGetTranslationFilesPath.mockReturnValue(['/tmp/i18n/en.json']);
     mockReadFile.mockImplementation(((path: string, opts?: any) => {
@@ -199,6 +243,59 @@ describe('compareKeysToFiles', () => {
     expect(mockWriteFile).toHaveBeenCalledWith(
       '/tmp/i18n/en.json',
       expect.objectContaining({ a: { b: 'value' } }),
+    );
+  });
+
+  it(`GIVEN an en.vendor.json, as scoped-libs writes it for a joined library, next to en.json
+      WHEN missing keys are added
+      THEN only en.json is a language, the vendor file is neither compared nor written`, () => {
+    mockGetTranslationFilesPath.mockReturnValue([
+      '/tmp/i18n/en.json',
+      '/tmp/i18n/en.vendor.json',
+    ]);
+    mockNormalizedGlob.mockReturnValue([
+      '/tmp/i18n/en.json',
+      '/tmp/i18n/en.vendor.json',
+    ]);
+
+    compareKeysToFiles({
+      scopeToKeys: { __global: { key: 'value' } },
+      translationsPath: '/tmp/i18n',
+      addMissingKeys: true,
+      emitErrorOnExtraKeys: false,
+      fileFormat: 'json',
+      unflat: false,
+    });
+
+    expect(mockWriteFile).toHaveBeenCalledExactlyOnceWith('/tmp/i18n/en.json', {
+      key: 'value',
+    });
+    expect(mockBuildTable).toHaveBeenCalledWith(
+      expect.objectContaining({ langs: ['en'] }),
+    );
+  });
+
+  it(`GIVEN a file of a scope mapped by scopePathMap next to a vendor file
+      WHEN the keys are compared
+      THEN only the language file is read`, () => {
+    mockNormalizedGlob.mockReturnValue([
+      '/tmp/libs/ui/i18n/es.json',
+      '/tmp/libs/ui/i18n/es.vendor.json',
+    ]);
+
+    compareKeysToFiles({
+      scopeToKeys: { __global: {}, ui: { key: 'value' } },
+      translationsPath: '/tmp/i18n',
+      addMissingKeys: false,
+      emitErrorOnExtraKeys: false,
+      fileFormat: 'json',
+      unflat: false,
+      scopePathMap: { ui: '/tmp/libs/ui/i18n' },
+    });
+
+    expect(mockReadFile).toHaveBeenCalledExactlyOnceWith(
+      '/tmp/libs/ui/i18n/es.json',
+      { parse: true },
     );
   });
 });

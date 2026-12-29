@@ -31,9 +31,13 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     bin: 'src/bin.ts',
+    'internal/deprecation': 'src/deprecation/index.ts',
     'internal/keys-manager': 'src/keys-manager/index.ts',
+    'internal/migrate': 'src/migrate/index.ts',
+    'internal/node-check': 'src/node-check.ts',
     'internal/optimize': 'src/optimize/index.ts',
     'internal/scoped-libs': 'src/scoped-libs/index.ts',
+    'internal/translation-files': 'src/translation-files/index.ts',
     'internal/validator': 'src/validator/index.ts',
   },
   outDir: '../../dist/libs/transloco-cli',

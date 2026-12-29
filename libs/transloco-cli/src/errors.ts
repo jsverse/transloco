@@ -30,3 +30,17 @@ export function describeError(error: unknown): {
 
   return { message: String(error), exitCode: 1 };
 }
+
+/**
+ * Reports a failure the way the commands do: its message alone on stderr, and
+ * the process ended with the failure's exit code.
+ */
+export function exitWithError(error: unknown) {
+  const { message, exitCode } = describeError(error);
+
+  // A failing command may leave a spinner or a file watcher behind, either of
+  // which keeps the process alive, so it has to be ended explicitly. That
+  // waits for the message to be written, as stderr isn't always synchronous.
+  process.exitCode = exitCode;
+  process.stderr.write(`${message}\n`, () => process.exit(exitCode));
+}

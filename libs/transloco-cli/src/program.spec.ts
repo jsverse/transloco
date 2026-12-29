@@ -14,6 +14,11 @@ const runners = vi.hoisted(() => ({
   runValidate: vi.fn(),
   runOptimize: vi.fn(),
   runScopedLibs: vi.fn(),
+  runJoin: vi.fn(),
+  runSplit: vi.fn(),
+  runMigrateNgxTranslate: vi.fn(),
+  runMigrateAngularI18n: vi.fn(),
+  runInit: vi.fn(),
 }));
 
 vi.mock('./commands/extract', () => ({ runExtract: runners.runExtract }));
@@ -27,6 +32,15 @@ vi.mock('./commands/optimize', () => ({
 vi.mock('./commands/scoped-libs', () => ({
   runScopedLibs: runners.runScopedLibs,
 }));
+vi.mock('./commands/join', () => ({ runJoin: runners.runJoin }));
+vi.mock('./commands/split', () => ({ runSplit: runners.runSplit }));
+vi.mock('./commands/migrate-ngx-translate', () => ({
+  runMigrateNgxTranslate: runners.runMigrateNgxTranslate,
+}));
+vi.mock('./commands/migrate-angular-i18n', () => ({
+  runMigrateAngularI18n: runners.runMigrateAngularI18n,
+}));
+vi.mock('./commands/init', () => ({ runInit: runners.runInit }));
 
 const { version } = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname, '../package.json'), 'utf-8'),
@@ -67,6 +81,20 @@ describe('createProgram', () => {
   });
 
   describe('extract', () => {
+    it(`GIVEN the help of the command
+        WHEN it is printed
+        THEN --output lists every default in the order they apply`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('extract', '--help')).rejects.toMatchObject({
+        exitCode: 0,
+      });
+
+      expect(unwrap(output.stdout)).toContain(
+        'defaults to `keysManager.output` of the config, then to its translations folder, `keysManager.translationsPath` or else `rootTranslationsPath`, then to `<source root>/assets/i18n`',
+      );
+    });
+
     it(`GIVEN every option of the command by its long name
         WHEN the program runs
         THEN the runner gets them as the keys manager inline config`, async () => {
@@ -174,6 +202,83 @@ describe('createProgram', () => {
         langs: ['en', 'es', 'it'],
       });
     });
+
+    it.each([
+      [['--langs', 'en,es'], 'en,es', 'en es'],
+      [['-l', 'en,es'], 'en,es', 'en es'],
+      [['--langs=en,es'], 'en,es', 'en es'],
+      [['--langs', 'en', 'es,fr'], 'es,fr', 'en es fr'],
+      [['--langs', 'en', '--langs', 'es,fr'], 'es,fr', 'en es fr'],
+      [['--langs', 'en,', 'es'], 'en,', 'en es'],
+      [['-l', 'en,es', 'fr'], 'en,es', 'en es fr'],
+      [['--langs', ',en'], ',en', 'en'],
+    ])(
+      `GIVEN a comma in a language typed as %j
+       WHEN the program runs
+       THEN it is refused with the way to write several languages, and nothing runs`,
+      async (args, value, hint) => {
+        const { run, output } = setup();
+
+        await expect(run('extract', ...args)).rejects.toMatchObject({
+          exitCode: 1,
+        });
+
+        expect(output.stderr).toContain(
+          `error: option '-l, --langs <langs...>' argument '${value}' holds a comma. Separate the languages with spaces, e.g. --langs ${hint}`,
+        );
+        expect(runners.runExtract).not.toHaveBeenCalled();
+      },
+    );
+
+    it(`GIVEN nothing but commas as the languages
+        WHEN the program runs
+        THEN it is refused without an example to copy`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('extract', '--langs', ',')).rejects.toMatchObject({
+        exitCode: 1,
+      });
+
+      expect(output.stderr).toContain(
+        `error: option '-l, --langs <langs...>' argument ',' holds a comma. Separate the languages with spaces\n`,
+      );
+      expect(runners.runExtract).not.toHaveBeenCalled();
+    });
+
+    it(`GIVEN a comma in a language
+        WHEN migrate angular-i18n runs
+        THEN the program lets it through, as the command checks its languages itself`, async () => {
+      await setup().run('migrate', 'angular-i18n', '--langs', 'en,es');
+
+      expect(runners.runMigrateAngularI18n).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ langs: ['en,es'] }),
+      );
+    });
+
+    it.each([
+      [['--langs', 'en,es'], ['en,es']],
+      [['--langs=en,es'], ['en,es']],
+      [['-l', 'en,es'], ['en,es']],
+      [
+        ['--langs', 'en', 'es,fr'],
+        ['en', 'es,fr'],
+      ],
+    ])(
+      `GIVEN a comma in a language typed as %j
+       WHEN init or migrate angular-i18n runs
+       THEN every spelling hands the command the same languages, for it to refuse`,
+      async (args, langs) => {
+        await setup().run('init', ...args);
+        await setup().run('migrate', 'angular-i18n', '--input', 'x', ...args);
+
+        expect(runners.runInit).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ langs }),
+        );
+        expect(runners.runMigrateAngularI18n).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ langs }),
+        );
+      },
+    );
   });
 
   describe('find', () => {
@@ -269,15 +374,52 @@ describe('createProgram', () => {
   });
 
   describe('validate', () => {
+    it('enables brace checks only when requested', async () => {
+      await setup().run('validate', '--check-braces', 'en.json');
+
+      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+        ['en.json'],
+        true,
+      );
+    });
+
+    it.each([
+      {
+        args: ['--check-braces', '--check-braces', 'en.json'],
+        files: ['en.json'],
+        checkBraces: true,
+      },
+      {
+        args: ['en.json', '--check-braces', 'true', 'false'],
+        files: ['en.json', 'true', 'false'],
+        checkBraces: true,
+      },
+      {
+        args: ['en.json', '--', '--check-braces'],
+        files: ['en.json', '--check-braces'],
+        checkBraces: false,
+      },
+    ])(
+      'passes only the intended files and flag for $args',
+      async ({ args, files, checkBraces }) => {
+        await setup().run('validate', ...args);
+
+        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+          files,
+          checkBraces,
+        );
+      },
+    );
+
     it(`GIVEN several translation files
         WHEN the program runs
         THEN the runner gets all of them`, async () => {
       await setup().run('validate', 'i18n/en.json', 'i18n/es.json');
 
-      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith([
-        'i18n/en.json',
-        'i18n/es.json',
-      ]);
+      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+        ['i18n/en.json', 'i18n/es.json'],
+        false,
+      );
     });
 
     it(`GIVEN a runner that fails
@@ -391,6 +533,507 @@ describe('createProgram', () => {
       await setup().run('scoped-libs');
 
       expect(runners.runScopedLibs).toHaveBeenCalledExactlyOnceWith({});
+    });
+  });
+
+  describe('join', () => {
+    it(`GIVEN every option of the command
+        WHEN the program runs
+        THEN the runner gets them`, async () => {
+      await setup().run(
+        'join',
+        '--translations-path',
+        'src/i18n',
+        '--out-dir',
+        'out',
+        '--default-lang',
+        'en',
+        '--include-default-lang',
+        '--config',
+        'transloco.config.js',
+      );
+
+      expect(runners.runJoin).toHaveBeenCalledExactlyOnceWith({
+        translationsPath: 'src/i18n',
+        outDir: 'out',
+        defaultLang: 'en',
+        includeDefaultLang: true,
+        config: 'transloco.config.js',
+      });
+    });
+
+    it(`GIVEN the option aliases
+        WHEN the program runs
+        THEN the runner gets the same options as with the long names`, async () => {
+      await setup().run('join', '-o', 'out', '-c', 'transloco.config.js');
+
+      expect(runners.runJoin).toHaveBeenCalledExactlyOnceWith({
+        outDir: 'out',
+        config: 'transloco.config.js',
+      });
+    });
+
+    it(`GIVEN no options
+        WHEN the program runs
+        THEN the runner gets the default output folder alone`, async () => {
+      await setup().run('join');
+
+      expect(runners.runJoin).toHaveBeenCalledExactlyOnceWith({
+        outDir: 'dist-i18n',
+      });
+    });
+  });
+
+  describe('split', () => {
+    it(`GIVEN every option of the command
+        WHEN the program runs
+        THEN the runner gets them`, async () => {
+      await setup().run(
+        'split',
+        '--translations-path',
+        'src/i18n',
+        '--source',
+        'joined',
+        '--config',
+        'transloco.config.js',
+      );
+
+      expect(runners.runSplit).toHaveBeenCalledExactlyOnceWith({
+        translationsPath: 'src/i18n',
+        source: 'joined',
+        config: 'transloco.config.js',
+      });
+    });
+
+    it(`GIVEN the config alias
+        WHEN the program runs
+        THEN the runner gets the same options as with the long name`, async () => {
+      await setup().run('split', '-c', 'transloco.config.js');
+
+      expect(runners.runSplit).toHaveBeenCalledExactlyOnceWith({
+        source: 'dist-i18n',
+        config: 'transloco.config.js',
+      });
+    });
+
+    it(`GIVEN no options
+        WHEN the program runs
+        THEN the runner gets the default source folder alone`, async () => {
+      await setup().run('split');
+
+      expect(runners.runSplit).toHaveBeenCalledExactlyOnceWith({
+        source: 'dist-i18n',
+      });
+    });
+  });
+
+  describe('init', () => {
+    it(`GIVEN every option of the command
+        WHEN the program runs
+        THEN the runner gets them`, async () => {
+      await setup().run(
+        'init',
+        '--langs',
+        'en',
+        'es',
+        '--translations-path',
+        'src/i18n',
+        '--no-scripts',
+        '--yes',
+        '--force',
+      );
+
+      expect(runners.runInit).toHaveBeenCalledExactlyOnceWith({
+        langs: ['en', 'es'],
+        translationsPath: 'src/i18n',
+        scripts: false,
+        yes: true,
+        force: true,
+      });
+    });
+
+    it(`GIVEN the aliases
+        WHEN the program runs
+        THEN the runner gets the same options as with the long names`, async () => {
+      await setup().run('init', '-y', '-l', 'en');
+
+      expect(runners.runInit).toHaveBeenCalledExactlyOnceWith({
+        langs: ['en'],
+        scripts: true,
+        yes: true,
+      });
+    });
+
+    it(`GIVEN no options
+        WHEN the program runs
+        THEN the runner gets that the scripts are to be added, and nothing else`, async () => {
+      await setup().run('init');
+
+      expect(runners.runInit).toHaveBeenCalledExactlyOnceWith({
+        scripts: true,
+      });
+    });
+
+    it(`GIVEN the languages repeated
+        WHEN the program runs
+        THEN they are all given, as the option is variadic`, async () => {
+      await setup().run('init', '-l', 'en', '-l', 'es');
+
+      expect(runners.runInit).toHaveBeenCalledExactlyOnceWith({
+        langs: ['en', 'es'],
+        scripts: true,
+      });
+    });
+
+    it(`GIVEN an option of another command
+        WHEN the program runs
+        THEN it is rejected and nothing runs`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('init', '--config', 'a')).rejects.toMatchObject({
+        exitCode: 1,
+      });
+
+      expect(output.stderr).toContain("unknown option '--config'");
+      expect(runners.runInit).not.toHaveBeenCalled();
+    });
+
+    it(`GIVEN the help of the command
+        WHEN it is printed
+        THEN --yes names the folder ng add picks, not a fixed one`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('init', '--help')).rejects.toMatchObject({
+        exitCode: 0,
+      });
+
+      expect(unwrap(output.stdout)).toContain(
+        'the folder `ng add` picks for the translations (`public/i18n` with a `public` folder, else `<source root>/assets/i18n` when that folder exists, else `public/i18n` from Angular 18)',
+      );
+    });
+  });
+
+  describe('migrate ngx-translate', () => {
+    it(`GIVEN the input option
+        WHEN the program runs
+        THEN the runner gets it`, async () => {
+      await setup().run('migrate', 'ngx-translate', '--input', 'projects/app');
+
+      expect(runners.runMigrateNgxTranslate).toHaveBeenCalledExactlyOnceWith({
+        input: 'projects/app',
+      });
+    });
+
+    it(`GIVEN the input alias
+        WHEN the program runs
+        THEN the runner gets the same option as with the long name`, async () => {
+      await setup().run('migrate', 'ngx-translate', '-i', 'projects/app');
+
+      expect(runners.runMigrateNgxTranslate).toHaveBeenCalledExactlyOnceWith({
+        input: 'projects/app',
+      });
+    });
+
+    it(`GIVEN no options
+        WHEN the program runs
+        THEN the runner gets the default input folder alone`, async () => {
+      await setup().run('migrate', 'ngx-translate');
+
+      expect(runners.runMigrateNgxTranslate).toHaveBeenCalledExactlyOnceWith({
+        input: 'src/app',
+      });
+      expect(runners.runMigrateAngularI18n).not.toHaveBeenCalled();
+    });
+
+    it(`GIVEN an input with a comma in it
+        WHEN the program runs
+        THEN it is the name of one folder, as the input is no list of paths here`, async () => {
+      await setup().run('migrate', 'ngx-translate', '--input', 'src,');
+
+      expect(runners.runMigrateNgxTranslate).toHaveBeenCalledExactlyOnceWith({
+        input: 'src,',
+      });
+    });
+
+    it(`GIVEN the input given twice
+        WHEN the program runs
+        THEN the error does not point at a comma separated form it doesn't have`, async () => {
+      const { run, output } = setup();
+
+      await expect(
+        run('migrate', 'ngx-translate', '-i', 'a', '-i', 'b'),
+      ).rejects.toMatchObject({ exitCode: 1 });
+
+      expect(output.stderr).toContain(
+        `error: option '-i, --input <dir>' was given more than once.`,
+      );
+      expect(output.stderr).not.toContain('Separate several paths');
+    });
+  });
+
+  describe('migrate angular-i18n', () => {
+    it(`GIVEN every option of the command by its long name
+        WHEN the program runs
+        THEN the runner gets them`, async () => {
+      await setup().run(
+        'migrate',
+        'angular-i18n',
+        '--input',
+        'projects/app',
+        '--translations-path',
+        'public/i18n',
+        '--langs',
+        'en',
+        'es',
+        '--config',
+        'transloco.config.js',
+      );
+
+      expect(runners.runMigrateAngularI18n).toHaveBeenCalledExactlyOnceWith({
+        input: 'projects/app',
+        translationsPath: 'public/i18n',
+        langs: ['en', 'es'],
+        config: 'transloco.config.js',
+      });
+      expect(runners.runMigrateNgxTranslate).not.toHaveBeenCalled();
+    });
+
+    it(`GIVEN the aliases
+        WHEN the program runs
+        THEN the runner gets the same options as with the long names`, async () => {
+      await setup().run(
+        'migrate',
+        'angular-i18n',
+        '-i',
+        'projects/app',
+        '-l',
+        'en',
+        '-c',
+        'transloco.config.js',
+      );
+
+      expect(runners.runMigrateAngularI18n).toHaveBeenCalledExactlyOnceWith({
+        input: 'projects/app',
+        langs: ['en'],
+        config: 'transloco.config.js',
+      });
+    });
+
+    it(`GIVEN the languages alone
+        WHEN the program runs
+        THEN the runner gets them with the default input folder and no translations path`, async () => {
+      await setup().run('migrate', 'angular-i18n', '--langs', 'en');
+
+      expect(runners.runMigrateAngularI18n).toHaveBeenCalledExactlyOnceWith({
+        input: 'src/app',
+        langs: ['en'],
+      });
+    });
+
+    it(`GIVEN the languages given in several occurrences
+        WHEN the program runs
+        THEN the runner gets all of them, as with extract`, async () => {
+      await setup().run(
+        'migrate',
+        'angular-i18n',
+        '-l',
+        'en',
+        '-l',
+        'es',
+        'fr',
+      );
+
+      expect(runners.runMigrateAngularI18n).toHaveBeenCalledExactlyOnceWith({
+        input: 'src/app',
+        langs: ['en', 'es', 'fr'],
+      });
+    });
+
+    it(`GIVEN no languages
+        WHEN the program runs
+        THEN it fails saying they are required and runs nothing`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('migrate', 'angular-i18n')).rejects.toMatchObject({
+        exitCode: 1,
+      });
+
+      expect(output.stderr).toContain(
+        `error: required option '-l, --langs <langs...>' not specified`,
+      );
+      expect(output.stdout).toBe('');
+      expectNoRunnerCalled();
+    });
+  });
+
+  describe('migrate', () => {
+    it(`GIVEN no sub-command
+        WHEN the program runs
+        THEN it prints the help of migrate as an error and runs nothing`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('migrate')).rejects.toMatchObject({ exitCode: 1 });
+
+      expect(output.stderr).toContain(
+        'Usage: transloco migrate [options] [command]',
+      );
+      expect(output.stdout).toBe('');
+      expectNoRunnerCalled();
+    });
+
+    it(`GIVEN an option and no sub-command
+        WHEN the program runs
+        THEN it fails on the option, as migrate has none`, async () => {
+      const { run, output } = setup();
+
+      await expect(run('migrate', '--input', 'src')).rejects.toMatchObject({
+        exitCode: 1,
+      });
+
+      expect(output.stderr).toContain(`error: unknown option '--input'`);
+      expectNoRunnerCalled();
+    });
+
+    it(`GIVEN the help command of migrate
+        WHEN the program runs
+        THEN it prints the help of the sub-command it names`, async () => {
+      const { run, output } = setup();
+
+      await expect(
+        run('migrate', 'help', 'angular-i18n'),
+      ).rejects.toMatchObject({ exitCode: 0 });
+
+      expect(output.stdout).toContain(
+        'Usage: transloco migrate angular-i18n [options]',
+      );
+    });
+
+    it(`GIVEN the help command of the program with the names of both commands
+        WHEN the program runs
+        THEN it prints the help of the sub-command`, async () => {
+      const { run, output } = setup();
+
+      await expect(
+        run('help', 'migrate', 'ngx-translate'),
+      ).rejects.toMatchObject({ exitCode: 0 });
+
+      expect(output.stdout).toContain(
+        'Usage: transloco migrate ngx-translate [options]',
+      );
+    });
+
+    it.each([
+      {
+        scenario: 'an unknown sub-command',
+        args: ['migrate', 'frobnicate'],
+        error: `error: unknown command 'frobnicate'`,
+      },
+      {
+        scenario: 'an option of angular-i18n on ngx-translate',
+        args: ['migrate', 'ngx-translate', '--langs', 'en'],
+        error: `error: unknown option '--langs'`,
+      },
+      {
+        scenario: 'the translations path on ngx-translate',
+        args: ['migrate', 'ngx-translate', '--translations-path', 'i18n'],
+        error: `error: unknown option '--translations-path'`,
+      },
+      {
+        scenario: 'the config on ngx-translate',
+        args: ['migrate', 'ngx-translate', '-c', 'transloco.config.js'],
+        error: `error: unknown option '-c'`,
+      },
+      {
+        scenario:
+          'an option before the sub-command, which migrate does not have',
+        args: ['migrate', '-i', 'src', 'ngx-translate'],
+        error: `error: unknown option '-i'`,
+      },
+      {
+        scenario: 'an option of extract on angular-i18n',
+        args: ['migrate', 'angular-i18n', '-l', 'en', '--output', 'i18n'],
+        error: `error: unknown option '--output'`,
+      },
+      {
+        scenario: 'a program option after the sub-command',
+        args: ['migrate', 'ngx-translate', '--cwd', '.'],
+        error: `error: unknown option '--cwd'`,
+      },
+      {
+        scenario: 'an argument ngx-translate does not take',
+        args: ['migrate', 'ngx-translate', 'src'],
+        error: `error: too many arguments for 'ngx-translate'`,
+      },
+      {
+        scenario: 'an option missing its value',
+        args: ['migrate', 'angular-i18n', '-l', 'en', '--input'],
+        error: `error: option '-i, --input <dir>' argument missing`,
+      },
+    ])(
+      `GIVEN $scenario
+       WHEN the program runs
+       THEN it fails with a non-zero exit code and runs nothing`,
+      async ({ args, error }) => {
+        const { run, output } = setup();
+
+        await expect(run(...args)).rejects.toMatchObject({ exitCode: 1 });
+
+        expect(output.stderr).toContain(error);
+        expect(output.stdout).toBe('');
+        expectNoRunnerCalled();
+      },
+    );
+
+    it.each([
+      ['migrate', '--help'],
+      ['migrate', '-h'],
+      ['migrate', 'ngx-translate', '--help'],
+      ['migrate', 'angular-i18n', '-h'],
+      ['migrate', '--help', 'ngx-translate'],
+      ['migrate', '-h', 'angular-i18n', '--bogus'],
+      ['help', 'migrate'],
+      ['migrate', 'help'],
+    ])(
+      `GIVEN the arguments %j
+       WHEN the program runs
+       THEN it prints a help and runs nothing`,
+      async (...args) => {
+        const { run, output } = setup();
+
+        await expect(run(...args)).rejects.toMatchObject({ exitCode: 0 });
+
+        expect(output.stdout).toContain('Usage: transloco migrate');
+        expect(output.stderr).toBe('');
+        expectNoRunnerCalled();
+      },
+    );
+
+    it(`GIVEN the help flag in front of a sub-command
+        WHEN the program runs
+        THEN it asks for the help of migrate, not of the sub-command`, async () => {
+      const { run, output } = setup();
+
+      await expect(
+        run('migrate', '--help', 'ngx-translate'),
+      ).rejects.toMatchObject({ exitCode: 0 });
+
+      expect(output.stdout).toContain(
+        'Usage: transloco migrate [options] [command]',
+      );
+    });
+
+    it(`GIVEN the help flag behind a sub-command with a wrong option
+        WHEN the program runs
+        THEN it asks for the help of the sub-command, whatever else was typed`, async () => {
+      const { run, output } = setup();
+
+      await expect(
+        run('migrate', 'ngx-translate', '--langs', '--help'),
+      ).rejects.toMatchObject({ exitCode: 0 });
+
+      expect(output.stdout).toContain(
+        'Usage: transloco migrate ngx-translate [options]',
+      );
     });
   });
 
@@ -539,6 +1182,50 @@ describe('createProgram', () => {
       ['optimize', ['dist', '-k', 'a', '-k', 'b'], '-k, --comments-key <key>'],
       // scoped-libs
       ['scoped-libs', ['-c', 'a', '--config', 'b'], '-c, --config <path>'],
+      // join
+      [
+        'join',
+        ['--translations-path', 'a', '--translations-path', 'b'],
+        '--translations-path <dir>',
+      ],
+      ['join', ['-o', 'a', '--out-dir', 'b'], '-o, --out-dir <dir>'],
+      [
+        'join',
+        ['--default-lang', 'en', '--default-lang', 'es'],
+        '--default-lang <lang>',
+      ],
+      ['join', ['-c', 'a', '-c', 'b'], '-c, --config <path>'],
+      // split
+      [
+        'split',
+        ['--translations-path', 'a', '--translations-path', 'b'],
+        '--translations-path <dir>',
+      ],
+      ['split', ['--source', 'a', '--source', 'b'], '--source <dir>'],
+      ['split', ['-c', 'a', '-c', 'b'], '-c, --config <path>'],
+      // migrate
+      [
+        'migrate ngx-translate',
+        ['-i', 'a', '--input', 'b'],
+        '-i, --input <dir>',
+      ],
+      ['migrate angular-i18n', ['-i', 'a', '-i', 'b'], '-i, --input <dir>'],
+      [
+        'migrate angular-i18n',
+        ['--translations-path', 'a', '--translations-path', 'b'],
+        '--translations-path <dir>',
+      ],
+      [
+        'migrate angular-i18n',
+        ['-c', 'a', '--config', 'b'],
+        '-c, --config <path>',
+      ],
+      // init
+      [
+        'init',
+        ['--translations-path', 'a', '--translations-path', 'b'],
+        '--translations-path <dir>',
+      ],
     ])(
       `GIVEN the %s command and the arguments %j
        WHEN the program runs
@@ -546,9 +1233,11 @@ describe('createProgram', () => {
       async (command, args, flags) => {
         const { run, output } = setup();
 
-        await expect(run(command, ...args)).rejects.toMatchObject({
-          exitCode: 1,
-        });
+        await expect(run(...command.split(' '), ...args)).rejects.toMatchObject(
+          {
+            exitCode: 1,
+          },
+        );
 
         expect(output.stderr).toContain(once(flags));
         expect(output.stdout).toBe('');
@@ -697,6 +1386,41 @@ describe('createProgram', () => {
       // scoped-libs
       ['scoped-libs', ['-c', ''], empty('-c, --config <path>')],
       ['scoped-libs', ['--config='], empty('-c, --config <path>')],
+      // join
+      ['join', ['--translations-path', ''], empty('--translations-path <dir>')],
+      ['join', ['-o', ' '], empty('-o, --out-dir <dir>')],
+      ['join', ['--out-dir='], empty('-o, --out-dir <dir>')],
+      ['join', ['--default-lang', ''], empty('--default-lang <lang>')],
+      ['join', ['-c', ''], empty('-c, --config <path>')],
+      // split
+      ['split', ['--translations-path='], empty('--translations-path <dir>')],
+      ['split', ['--source', ''], empty('--source <dir>')],
+      ['split', ['-c', ' '], empty('-c, --config <path>')],
+      // migrate
+      ['migrate ngx-translate', ['-i', ''], empty('-i, --input <dir>')],
+      ['migrate ngx-translate', ['--input='], empty('-i, --input <dir>')],
+      ['migrate angular-i18n', ['--input', '  '], empty('-i, --input <dir>')],
+      [
+        'migrate angular-i18n',
+        ['--translations-path', ''],
+        empty('--translations-path <dir>'),
+      ],
+      ['migrate angular-i18n', ['-l', ''], empty('-l, --langs <langs...>')],
+      [
+        'migrate angular-i18n',
+        ['-l', 'en', ' '],
+        empty('-l, --langs <langs...>'),
+      ],
+      [
+        'migrate angular-i18n',
+        ['-l', 'en', '-c', ''],
+        empty('-c, --config <path>'),
+      ],
+      // init
+      ['init', ['-l', ''], empty('-l, --langs <langs...>')],
+      ['init', ['-l', 'en', ' '], empty('-l, --langs <langs...>')],
+      ['init', ['--translations-path', ''], empty('--translations-path <dir>')],
+      ['init', ['--translations-path= '], empty('--translations-path <dir>')],
     ])(
       `GIVEN the %s command and the arguments %j
        WHEN the program runs
@@ -704,9 +1428,11 @@ describe('createProgram', () => {
       async (command, args, error) => {
         const { run, output } = setup();
 
-        await expect(run(command, ...args)).rejects.toMatchObject({
-          exitCode: 1,
-        });
+        await expect(run(...command.split(' '), ...args)).rejects.toMatchObject(
+          {
+            exitCode: 1,
+          },
+        );
 
         expect(output.stderr).toContain(error);
         expect(output.stdout).toBe('');
@@ -1274,7 +2000,10 @@ describe('createProgram', () => {
       async ({ args, files }) => {
         await setup().run(...args);
 
-        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(files);
+        expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+          files,
+          false,
+        );
       },
     );
   });
@@ -1358,6 +2087,12 @@ describe('createProgram', () => {
           'validate',
           'optimize',
           'scoped-libs',
+          'join',
+          'split',
+          'migrate',
+          'migrate ngx-translate',
+          'migrate angular-i18n',
+          'init',
         ]),
       );
     });
@@ -1516,6 +2251,12 @@ describe('createProgram', () => {
         'transloco validate',
         'transloco optimize',
         'transloco scoped-libs',
+        'transloco join',
+        'transloco split',
+        'transloco migrate',
+        'transloco migrate ngx-translate',
+        'transloco migrate angular-i18n',
+        'transloco init',
       ]);
       expect(commands.map(({ help }) => help)).toEqual(commands.map(() => 'h'));
     });
@@ -2000,11 +2741,10 @@ describe('createProgram', () => {
 
       await run('validate', 'en.json', '--', '-h', '--help');
 
-      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith([
-        'en.json',
-        '-h',
-        '--help',
-      ]);
+      expect(runners.runValidate).toHaveBeenCalledExactlyOnceWith(
+        ['en.json', '-h', '--help'],
+        false,
+      );
       expect(output.stdout).toBe('');
     });
 
@@ -2135,9 +2875,19 @@ describe('createProgram', () => {
           'optimize dist',
           'optimize comments-key',
           'scoped-libs config',
+          'join translations-path',
+          'join out-dir',
+          'split source',
+          'migrate ngx-translate input',
+          'migrate angular-i18n input',
+          'migrate angular-i18n translations-path',
+          'migrate angular-i18n langs',
+          'migrate angular-i18n config',
+          'init langs',
+          'init translations-path',
         ]),
       );
-      expect(found.length).toBeGreaterThanOrEqual(19);
+      expect(found.length).toBeGreaterThanOrEqual(30);
     });
 
     it.each(discovered.map((option) => [title(option), option] as const))(
@@ -2299,9 +3049,13 @@ describe('createProgram', () => {
         'Usage: transloco [options] [command]',
         'extract [options]',
         'find [options]',
-        'validate <files...>',
+        'validate [options] <files...>',
         'optimize [options] [dist]',
         'scoped-libs [options]',
+        'join [options]',
+        'split [options]',
+        'migrate Migrate a project to Transloco',
+        'init [options]',
         'help [command]',
         '-V, --version',
         '-C, --cwd <dir>',
@@ -2388,6 +3142,82 @@ describe('createProgram', () => {
         ],
         unexpected: ['--dist'],
       },
+      {
+        command: 'join',
+        expected: [
+          'Usage: transloco join [options]',
+          '--translations-path <dir>',
+          '-o, --out-dir <dir>',
+          '(default: "dist-i18n")',
+          '--default-lang <lang>',
+          '--include-default-lang',
+          '-c, --config <path>',
+          '-h, --help',
+        ],
+        unexpected: ['--source', '--watch'],
+      },
+      {
+        command: 'split',
+        expected: [
+          'Usage: transloco split [options]',
+          '--translations-path <dir>',
+          '--source <dir>',
+          '(default: "dist-i18n")',
+          '-c, --config <path>',
+          '-h, --help',
+        ],
+        unexpected: ['--out-dir', '--include-default-lang'],
+      },
+      {
+        command: 'migrate',
+        expected: [
+          'Usage: transloco migrate [options] [command]',
+          'ngx-translate [options]',
+          'angular-i18n [options]',
+          'help [command]',
+          '-h, --help',
+        ],
+        unexpected: ['--input', '--langs'],
+      },
+      {
+        command: 'migrate ngx-translate',
+        expected: [
+          'Usage: transloco migrate ngx-translate [options]',
+          'Rewrites the files in place; commit your work first.',
+          '-i, --input <dir>',
+          '(default: "src/app")',
+          '-h, --help',
+        ],
+        unexpected: ['--langs', '--translations-path', '--config'],
+      },
+      {
+        command: 'migrate angular-i18n',
+        expected: [
+          'Usage: transloco migrate angular-i18n [options]',
+          'Rewrites the files in place; commit your work first.',
+          '-i, --input <dir>',
+          '(default: "src/app")',
+          '--translations-path <dir>',
+          'rootTranslationsPath',
+          '-l, --langs <langs...>',
+          '-c, --config <path>',
+          '-h, --help',
+        ],
+        unexpected: ['--out-dir', '--watch'],
+      },
+      {
+        command: 'init',
+        expected: [
+          'Usage: transloco init [options]',
+          '-l, --langs <langs...>',
+          '--translations-path <dir>',
+          '--no-scripts',
+          '-y, --yes',
+          '--force',
+          '-h, --help',
+        ],
+        unexpected: ['--config', '--input', '--out-dir'],
+      },
     ])(
       `GIVEN the help flag on the $command command
        WHEN the program runs
@@ -2395,7 +3225,9 @@ describe('createProgram', () => {
       async ({ command, expected, unexpected }) => {
         const { run, output } = setup();
 
-        await expect(run(command, '--help')).rejects.toMatchObject({
+        await expect(
+          run(...command.split(' '), '--help'),
+        ).rejects.toMatchObject({
           exitCode: 0,
         });
 

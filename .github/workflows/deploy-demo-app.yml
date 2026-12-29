@@ -9,11 +9,9 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+# The build job gets no more than this. Only the deploy job may publish.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
 # However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
@@ -22,31 +20,60 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Installs the dependencies and runs their code, so it holds nothing worth
+  # taking: a read-only token, and no credentials left in the checkout.
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_id: ${{ steps.artifact.outputs.artifact_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup
         uses: ./.github/actions/step-setup
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v6
 
       - name: Build playground
         run: ORIGIN='https://jsverse.github.io/transloco/' pnpm build:playground
 
       - name: Upload artifact
+        id: artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Upload entire repository
           path: 'dist/apps/transloco-playground'
+
+  # The only job that may publish to Pages. It installs nothing and runs no
+  # code but the script, which has no dependencies.
+  deploy:
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the deploy script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/workflows/scripts
+
+      # Node 24 strips the types itself
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        # Not actions/deploy-pages: it looks the artifact up by name and fails
+        # when the list lags behind the upload (actions/deploy-pages#451)
+        # `exec`, so that cancelling the run signals the script and not the shell
+        run: exec node .github/workflows/scripts/deploy-pages.mts
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          GITHUB_TOKEN: ${{ github.token }}

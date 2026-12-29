@@ -1,7 +1,7 @@
 {
   "name": "@jsverse/transloco-cli",
-  "version": "9.0.0-alpha.4",
-  "description": "The unified Transloco command line: extract, find, validate, optimize and scoped-libs",
+  "version": "9.0.0-alpha.7",
+  "description": "The unified Transloco command line: extract, find, validate, optimize, scoped-libs, join, split, migrate and init",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -33,7 +33,23 @@
       "types": "./internal/validator.d.ts",
       "default": "./internal/validator.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./internal/deprecation": {
+      "types": "./internal/deprecation.d.ts",
+      "default": "./internal/deprecation.js"
+    },
+    "./internal/translation-files": {
+      "types": "./internal/translation-files.d.ts",
+      "default": "./internal/translation-files.js"
+    },
+    "./internal/migrate": {
+      "types": "./internal/migrate.d.ts",
+      "default": "./internal/migrate.js"
+    },
+    "./internal/node-check": {
+      "types": "./internal/node-check.d.ts",
+      "default": "./internal/node-check.js"
+    }
   },
   "main": "index.js",
   "types": "index.d.ts",
@@ -54,22 +70,32 @@
     "angular translate",
     "transloco",
     "cli",
-    "tool"
+    "tool",
+    "keys manager",
+    "extract",
+    "find",
+    "validate",
+    "optimize",
+    "scoped-libs",
+    "join",
+    "split",
+    "migrate",
+    "init"
   ],
   "dependencies": {
+    "@clack/prompts": "1.8.1",
     "@commander-js/extra-typings": "15.0.0",
     "@jsverse/angular-utils": "1.0.0-beta.6",
     "cheerio": "1.2.0",
     "chokidar": "^5.0.0",
     "cli-table3": "0.6.1",
     "commander": "15.0.0",
-    "cosmiconfig": "10.0.0",
+    "cosmiconfig": "10.0.1",
     "debug": "4.4.3",
-    "deep-diff": "1.0.2",
     "find-duplicated-property-keys": "1.2.9",
     "flat": "6.0.1",
     "gettext-parser": "8.0.0",
-    "glob": "13.0.6",
+    "glob": "15.0.3",
     "jsonc-parser": "3.3.1",
     "yocto-spinner": "1.2.2"
   },

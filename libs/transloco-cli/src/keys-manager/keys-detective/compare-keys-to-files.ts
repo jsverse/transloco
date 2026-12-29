@@ -1,16 +1,17 @@
-import type { DiffDeleted, DiffNew } from 'deep-diff';
-import df from 'deep-diff';
 import { flatten, unflatten } from 'flat';
 
-import { getGlobalConfig } from '../../config';
 import { messages } from '../messages';
 import { Config, ScopeMap } from '../types';
 import { readFile, writeFile } from '../utils/file.utils';
 import { getLogger } from '../utils/logger';
-import { getScopeAndLangFromPath } from '../utils/path.utils';
+import {
+  getScopeAndLangFromPath,
+  isTranslationFile,
+} from '../utils/path.utils';
 import { normalizedGlob } from '../utils/normalize-glob-path';
 
 import { buildTable } from './build-table';
+import { DiffDeleted, DiffNew, flatDiff } from './flat-diff';
 import { getTranslationFilesPath } from './get-translation-files-path';
 
 interface Result {
@@ -27,6 +28,7 @@ interface CompareKeysOptions extends Pick<
   | 'addMissingKeys'
   | 'emitErrorOnExtraKeys'
   | 'translationsPath'
+  | 'scopePathMap'
 > {
   scopeToKeys: ScopeMap;
 }
@@ -38,6 +40,7 @@ export function compareKeysToFiles({
   emitErrorOnExtraKeys,
   fileFormat,
   unflat,
+  scopePathMap = {},
 }: CompareKeysOptions) {
   const logger = getLogger();
   logger.startSpinner(`${messages.checkMissing} ✨`);
@@ -45,8 +48,8 @@ export function compareKeysToFiles({
   const diffsPerLang: Record<
     string,
     {
-      missing: Array<DiffNew<any>>;
-      extra: Array<DiffDeleted<any>>;
+      missing: DiffNew[];
+      extra: DiffDeleted[];
     }
   > = {};
 
@@ -56,9 +59,11 @@ export function compareKeysToFiles({
     fileFormat,
   );
 
+  const isLanguage = (filePath: string) =>
+    isTranslationFile(filePath, fileFormat);
+
   const result: Result[] = [];
-  const scopePaths = getGlobalConfig().scopePathMap || {};
-  for (const [scope, path] of Object.entries(scopePaths)) {
+  for (const [scope, path] of Object.entries(scopePathMap)) {
     const keys = scopeToKeys[scope];
     if (keys) {
       const res: Omit<Result, 'files'> = {
@@ -68,7 +73,9 @@ export function compareKeysToFiles({
       };
       result.push({
         ...res,
-        files: normalizedGlob(`${res.baseFilesPath}/*.${fileFormat}`),
+        files: normalizedGlob(`${res.baseFilesPath}/*.${fileFormat}`).filter(
+          isLanguage,
+        ),
       });
     }
   }
@@ -97,7 +104,7 @@ export function compareKeysToFiles({
         ...res,
         files: normalizedGlob(
           `${res.baseFilesPath}/${isGlobal ? '' : scope}/*.${fileFormat}`,
-        ),
+        ).filter(isLanguage),
       });
     }
   }
@@ -118,31 +125,20 @@ export function compareKeysToFiles({
         },
       );
       // Compare the current file with the extracted keys
-      const differences = df.diff(flat, keys);
+      const { missing, extra } = flatDiff(flat, keys);
 
-      if (differences) {
+      if (missing.length || extra.length) {
         const langPath = `${scope !== '__global' ? scope + '/' : ''}${lang}`;
 
         diffsPerLang[langPath] = {
-          missing: [],
-          extra: [],
+          missing,
+          extra: extra.filter((diff) => !diff.path[0].endsWith('.comment')),
         };
 
-        for (const diff of differences) {
-          if (diff.kind === 'N') {
-            diffsPerLang[langPath].missing.push(diff);
-            if (addMissingKeys) {
-              df.applyChange(translation, keys, diff);
-            }
-          } else if (diff.kind === 'D') {
-            const isComment = diff.path!.join('.').endsWith('.comment');
-            if (!isComment) {
-              diffsPerLang[langPath].extra.push(diff);
-            }
-          }
-        }
-
         if (addMissingKeys) {
+          for (const diff of missing) {
+            translation[diff.path[0]] = diff.rhs;
+          }
           writeFile(filePath, unflat ? unflatten(translation) : translation);
         }
       }

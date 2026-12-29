@@ -2,19 +2,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const validator = vi.hoisted(() => vi.fn());
 
+// The bin runs what `transloco validate` does and reports a failure itself,
+// which is what the CLI's own specs cover. Here it is only handed the paths.
 vi.mock('@jsverse/transloco-cli/internal/validator', () => ({
-  default: validator,
+  runValidatorBin: validator,
 }));
 
 describe('transloco-validator bin', () => {
   const originalArgv = process.argv;
+  const originalNoDeprecation = process.noDeprecation;
+  const notice =
+    'transloco-validator will be deprecated in Transloco v10. Run "transloco validate" from @jsverse/transloco-cli instead.\n';
+  let stderr: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    process.noDeprecation = false;
   });
 
   afterEach(() => {
     process.argv = originalArgv;
+    process.noDeprecation = originalNoDeprecation;
   });
 
   async function runBin(...args: string[]) {
@@ -40,5 +49,51 @@ describe('transloco-validator bin', () => {
     await runBin();
 
     expect(validator).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it(`GIVEN translation file paths as arguments
+      WHEN the bin runs
+      THEN the notice is the only thing written to stderr, before the validator starts`, async () => {
+    const stdout = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+    validator.mockImplementationOnce(() =>
+      expect(stderr).toHaveBeenCalledOnce(),
+    );
+
+    await runBin('i18n/en.json');
+
+    expect(validator).toHaveBeenCalledOnce();
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(notice);
+    expect(stdout).not.toHaveBeenCalled();
+  });
+
+  it(`GIVEN deprecation warnings are turned off
+      WHEN the bin runs
+      THEN no notice is written and the files are still validated`, async () => {
+    process.noDeprecation = true;
+
+    await runBin('i18n/en.json');
+
+    expect(stderr).not.toHaveBeenCalled();
+    expect(validator).toHaveBeenCalledExactlyOnceWith(['i18n/en.json']);
+  });
+
+  it(`GIVEN a Node.js outside of the supported range
+      WHEN the bin runs
+      THEN it ends the process with code 1 before anything else is loaded or run`, async () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {
+      throw new Error('exit');
+    }) as never);
+    vi.spyOn(process.versions, 'node', 'get').mockReturnValue('22.0.0');
+
+    try {
+      await expect(runBin('i18n/en.json')).rejects.toThrow('exit');
+    } finally {
+      vi.restoreAllMocks();
+    }
+
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(validator).not.toHaveBeenCalled();
   });
 });

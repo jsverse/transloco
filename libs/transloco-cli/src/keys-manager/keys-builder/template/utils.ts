@@ -16,6 +16,7 @@ import {
   TmplAstForLoopBlockEmpty,
   TmplAstIfBlock,
   TmplAstIfBlockBranch,
+  TmplAstLetDeclaration,
   TmplAstNode,
   TmplAstSwitchBlock,
   TmplAstTemplate,
@@ -51,6 +52,10 @@ export function isBoundText(node: unknown): node is TmplAstBoundText {
 
 export function isBoundAttribute(node: unknown): node is TmplAstBoundAttribute {
   return node instanceof TmplAstBoundAttribute;
+}
+
+export function isLetDeclaration(node: unknown): node is TmplAstLetDeclaration {
+  return node instanceof TmplAstLetDeclaration;
 }
 
 export function isTextAttribute(node: unknown): node is TmplAstTextAttribute {
