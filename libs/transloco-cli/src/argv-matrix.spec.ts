@@ -78,6 +78,8 @@ interface Shape {
   values?: Array<[OptionInfo, string]>;
   /** The flags typed: when the command runs, each of them has to be on. */
   flags?: OptionInfo[];
+  /** Validate is variadic: these tokens must reach the runner as file operands. */
+  validateFiles?: { files: string[]; checkBraces: boolean };
   /** What was typed can't be honoured at all, so running is always wrong. */
   impossible?: boolean;
   /** What stdout starts with when the help or the version was asked for: nothing runs and the exit code is 0. */
@@ -579,10 +581,14 @@ function shapesOfFlag(flag: OptionInfo): Shape[] {
   add('long=true', [`${long}=true`], on);
   add('long=false', [`${long}=false`], never);
   add('long=', [`${long}=`], never);
-  add('long, then false', [long, 'false'], never);
-  add('long, then true', [long, 'true'], never);
+  const validateOperands = (operand: string, checkBraces: boolean) =>
+    flag.path.length === 1 && flag.path[0] === 'validate'
+      ? { validateFiles: { files: [...flag.operands, operand], checkBraces } }
+      : never;
+  add('long, then false', [long, 'false'], validateOperands('false', true));
+  add('long, then true', [long, 'true'], validateOperands('true', true));
   add('negated', [`--no-${name}`], never);
-  add('after --', ['--', long], never);
+  add('after --', ['--', long], validateOperands(long, false));
   add('upper case', [long.toUpperCase()], never);
   if (camelCase !== long) add('camelCase', [camelCase], never);
   if (short) {
@@ -990,7 +996,22 @@ describe('argv matrix', () => {
       return `ran ${ran.length} commands`;
     }
 
-    const argument = ran[0].mock.calls[0][0] as Record<string, unknown>;
+    const [first, second] = ran[0].mock.calls[0];
+    if (shape.validateFiles) {
+      const { files, checkBraces } = shape.validateFiles;
+      if (
+        ran[0] !== runners.runValidate ||
+        JSON.stringify(first) !== JSON.stringify(files) ||
+        second !== checkBraces
+      ) {
+        return 'did not pass the expected file operands and brace-check setting to validate';
+      }
+    }
+
+    const argument: Record<string, unknown> =
+      ran[0] === runners.runValidate
+        ? { checkBraces: second }
+        : (first as Record<string, unknown>);
 
     for (const [option, value] of shape.values ?? []) {
       const actual = received(option, argument);
@@ -1029,6 +1050,7 @@ describe('argv matrix', () => {
         '',
         'extract',
         'find',
+        'validate',
         'optimize',
         'scoped-libs',
         'join',

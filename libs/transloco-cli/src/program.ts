@@ -132,10 +132,11 @@ export function createProgram() {
     )
     .helpOption(helpFlags, helpDescription)
     .argument('<files...>', 'The translation files to validate')
-    .action(async (files) => {
+    .option('--check-braces', 'Check for unbalanced curly braces')
+    .action(async (files, options) => {
       const { runValidate } = await import('./commands/validate');
 
-      runValidate(files);
+      runValidate(files, options.checkBraces === true);
     });
 
   program

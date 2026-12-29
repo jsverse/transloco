@@ -509,7 +509,10 @@ describe('the table of the script migration', () => {
         expect((await parse([command, 'a.json', 'b.json'])).error).toBe(
           undefined,
         );
-        expect(runners.runValidate).toHaveBeenCalledWith(['a.json', 'b.json']);
+        expect(runners.runValidate).toHaveBeenCalledWith(
+          ['a.json', 'b.json'],
+          false,
+        );
       });
 
       it(`GIVEN a file that starts with a dash
