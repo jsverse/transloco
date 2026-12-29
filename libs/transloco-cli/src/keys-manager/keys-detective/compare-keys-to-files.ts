@@ -1,9 +1,5 @@
-import { writeFileSync } from 'node:fs';
-
 import { flatten, unflatten } from 'flat';
 
-import { createTranslation } from '../keys-builder/utils/create-translation';
-import { getCurrentTranslation } from '../keys-builder/utils/get-current-translation';
 import { messages } from '../messages';
 import { Config, ScopeMap } from '../types';
 import { readFile, writeFile } from '../utils/file.utils';
@@ -17,6 +13,7 @@ import { normalizedGlob } from '../utils/normalize-glob-path';
 import { buildTable } from './build-table';
 import { DiffDeleted, DiffNew, flatDiff } from './flat-diff';
 import { getTranslationFilesPath } from './get-translation-files-path';
+import { getPotKeys, readPotFile, writePotFile } from './pot-file';
 
 interface Result {
   keys: Record<string, string>;
@@ -120,10 +117,11 @@ export function compareKeysToFiles({
         translationsPath: baseFilesPath,
         fileFormat,
       });
-      const translation =
-        fileFormat === 'json'
-          ? readFile(filePath, { parse: true })
-          : getCurrentTranslation({ path: filePath, fileFormat });
+      const potCatalog =
+        fileFormat === 'pot' ? readPotFile(filePath) : undefined;
+      const translation = potCatalog
+        ? getPotKeys(potCatalog)
+        : readFile(filePath, { parse: true });
       // We always build the keys flatten, so we need to make sure we compare to a flat file
       const flat = flatten<Record<string, any>, Record<string, string>>(
         translation,
@@ -142,25 +140,19 @@ export function compareKeysToFiles({
           extra: extra.filter((diff) => !diff.path[0].endsWith('.comment')),
         };
 
-        if (addMissingKeys) {
+        if (addMissingKeys && potCatalog) {
+          writePotFile(
+            filePath,
+            potCatalog,
+            Object.fromEntries(
+              missing.map((diff) => [diff.path[0], diff.rhs as string]),
+            ),
+          );
+        } else if (addMissingKeys) {
           for (const diff of missing) {
             translation[diff.path[0]] = diff.rhs;
           }
-          if (fileFormat === 'json') {
-            writeFile(filePath, unflat ? unflatten(translation) : translation);
-          } else {
-            writeFileSync(
-              filePath,
-              createTranslation({
-                currentTranslation: {},
-                translation,
-                replace: true,
-                removeExtraKeys: false,
-                fileFormat,
-              }),
-              { encoding: 'utf-8' },
-            );
-          }
+          writeFile(filePath, unflat ? unflatten(translation) : translation);
         }
       }
     }

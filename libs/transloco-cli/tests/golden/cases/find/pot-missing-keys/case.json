@@ -16,5 +16,8 @@
   "stdoutIncludes": [
     "File Name Missing Keys Extra Keys",
     "en '4' --\n'c.d'"
+  ],
+  "stdoutExcludes": [
+    "\nes "
   ]
 }
