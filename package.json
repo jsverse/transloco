@@ -97,7 +97,7 @@
     "@types/fs-extra": "11.0.4",
     "@types/gettext-parser": "4.0.4",
     "@types/node": "24.19.5",
-    "@vitest/coverage-v8": "^4.1.9",
+    "@vitest/coverage-v8": "^5.1.2",
     "angular-eslint": "21.4.0",
     "autoprefixer": "^10.7.1",
     "cheerio": "1.2.0",
@@ -124,7 +124,7 @@
     "verdaccio": "^6.9.2",
     "vite": "^8.4.6",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "nx": {
     "includedScripts": []
