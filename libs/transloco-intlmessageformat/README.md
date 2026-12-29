@@ -49,4 +49,4 @@ provideTranslocoIntlMessageFormat({
 - `{{ }}` interpolation is resolved in the text of a message only, not inside the ICU syntax itself, such as an argument name, a `select` key or a number style.
 - `#` inside a `select` nested in a `plural` is kept as text, use the argument instead, for example `{count}`.
 - A plural category that does not exist in the active locale is ignored instead of throwing.
-- `ignoreTag` defaults to `true`, so HTML in a translation is kept as text. Set `opts.ignoreTag` to `false` to use FormatJS rich text formatting.
+- `ignoreTag` defaults to `true`, so HTML in a translation is kept as text. Set `opts.ignoreTag` to `false` to use FormatJS rich text formatting. The tag functions must return a string.

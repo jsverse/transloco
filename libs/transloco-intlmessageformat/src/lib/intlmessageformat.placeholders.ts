@@ -7,10 +7,10 @@ import {
   TYPE,
 } from '@formatjs/icu-messageformat-parser';
 
-// Private use characters, which carry no meaning in the ICU syntax.
-const MARKER_START = '\uE000';
-const MARKER_END = '\uE001';
-const TAG_GUARD = '\uE002';
+// Unicode noncharacters, which no text or icon font uses.
+const MARKER_START = '\uFDD0';
+const MARKER_END = '\uFDD1';
+const TAG_GUARD = '\uFDD2';
 
 export function placeholderMarker(index: number) {
   return `${MARKER_START}${index}${MARKER_END}`;
@@ -65,7 +65,7 @@ export function resolvePlaceholderMarkers(
 function splitLiteral(text: string): MessageFormatElement[] {
   return text
     .replaceAll(TAG_GUARD, '')
-    .split(/\uE000(\d+)\uE001/)
+    .split(/\uFDD0(\d+)\uFDD1/)
     .map((part, index): MessageFormatElement => {
       return index % 2
         ? { type: TYPE.argument, value: placeholderName(part) }

@@ -110,6 +110,13 @@ export class IntlMessageFormatTranspiler extends DefaultTranspiler {
       },
     );
 
+    // FormatJS renders `false` as an empty string.
+    for (const [name, param] of Object.entries(values)) {
+      if (param === false) {
+        values[name] = 'false';
+      }
+    }
+
     const formatted = this.compile(message).format(values);
 
     // Params such as booleans and dates are returned as separate parts.

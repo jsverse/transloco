@@ -333,6 +333,7 @@ describe('IntlMessageFormatTranspiler', () => {
 
   it.each([
     ['a boolean', true, 'Value: true!'],
+    ['false', false, 'Value: false!'],
     ['an array', [1, 2], 'Value: 1,2!'],
     ['a date', new Date(0), `Value: ${new Date(0)}!`],
     ['undefined', undefined, 'Value: !'],
@@ -350,6 +351,34 @@ describe('IntlMessageFormatTranspiler', () => {
       ).toBe(expected);
     },
   );
+
+  it(`GIVEN a select on a boolean param
+      WHEN transpiling with false
+      THEN picks the false option`, () => {
+    const transpiler = getTranspiler();
+
+    expect(
+      transpiler.transpile(
+        getTranspilerParams('{on, select, true {On} false {Off} other {?}}', {
+          params: { on: false },
+        }),
+      ),
+    ).toBe('Off');
+  });
+
+  it(`GIVEN a message with icon font characters from the private use area
+      WHEN transpiling
+      THEN keeps them`, () => {
+    const transpiler = getTranspiler();
+
+    expect(
+      transpiler.transpile(
+        getTranspilerParams('\uE000 \uE001 \uE002 {{ name }}', {
+          params: { name: 'Ada' },
+        }),
+      ),
+    ).toBe('\uE000 \uE001 \uE002 Ada');
+  });
 
   it(`GIVEN a message that is only an ICU argument
       WHEN transpiling with a boolean param
