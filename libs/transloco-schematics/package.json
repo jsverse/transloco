@@ -10,7 +10,7 @@
   "homepage": "https://jsverse.gitbook.io/transloco/schematics",
   "bugs": "https://github.com/jsverse/transloco/issues",
   "engines": {
-    "node": "^22.18.0 || >=24"
+    "node": "^22.22.0 || >=24"
   },
   "publishConfig": {
     "access": "public"

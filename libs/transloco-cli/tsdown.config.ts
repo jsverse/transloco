@@ -44,7 +44,7 @@ export default defineConfig({
   tsconfig: 'tsconfig.lib.json',
   format: 'esm',
   platform: 'node',
-  target: 'node22.18',
+  target: 'node22.22',
   // `.js` and `.d.ts`, the package is `"type": "module"`.
   fixedExtension: false,
   hash: false,
