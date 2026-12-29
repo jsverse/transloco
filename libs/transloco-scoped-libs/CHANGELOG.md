@@ -1,3 +1,78 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+### 🩹 Fixes
+
+- **cli:** fail fast on old Node and fix langChange migration ([#1071](https://github.com/jsverse/transloco/pull/1071))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- **cli:** point the legacy tool bins at the transloco CLI ([#1045](https://github.com/jsverse/transloco/pull/1045))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.5 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  ship the CLI tool packages as ESM ([#1043](https://github.com/jsverse/transloco/pull/1043))
+- ⚠️  **scoped-libs:** remove the webpack plugin ([#1042](https://github.com/jsverse/transloco/pull/1042))
+
+### 🩹 Fixes
+
+- declare missing package deps and lint manifests ([#1033](https://github.com/jsverse/transloco/pull/1033))
+
+### 🔥 Performance
+
+- ⚠️  **cli:** replace chalk, ora and fs-extra ([#1044](https://github.com/jsverse/transloco/pull/1044))
+
+### ⚠️  Breaking Changes
+
+- **cli:** replace chalk, ora and fs-extra  ([#1044](https://github.com/jsverse/transloco/pull/1044))
+- ship the CLI tool packages as ESM  ([#1043](https://github.com/jsverse/transloco/pull/1043))
+- **scoped-libs:** remove the webpack plugin  ([#1042](https://github.com/jsverse/transloco/pull/1042))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.4 (2026-09-26)
+
+### 📦 Build
+
+- ⚠️  **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+
+### ⚠️  Breaking Changes
+
+- **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+  - TS configs (`transloco.config.ts`) are now loaded with Node's type stripping. Type imports must use `import type { TranslocoGlobalConfig }`; `ng update` migrates this automatically. Syntax that needs compiling, such as `enum` and `namespace`, is no longer supported in a config.
+  - `@jsverse/transloco-utils`, `@jsverse/transloco-keys-manager` and `@jsverse/transloco-scoped-libs` now require Node `^22.18.0 || >=24`.
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.3 (2026-09-25)
+
+This was a version bump only for transloco-scoped-libs to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.2 (2026-09-09)
+
+### 🩹 Fixes
+
+- **transloco:** include LICENSE in all published packages ([#996](https://github.com/jsverse/transloco/pull/996))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.1 (2026-08-19)
 
 This was a version bump only for transloco-scoped-libs to align it with other projects, there were no code changes.

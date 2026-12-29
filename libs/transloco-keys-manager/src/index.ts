@@ -1,12 +1,37 @@
 #!/usr/bin/env node
+// Ends the process on a Node.js the CLI does not support, before anything else loads.
+// Static on purpose, it is what runs first; the rest of the CLI is imported below.
+import '@jsverse/transloco-cli/internal/node-check';
 import commandLineArgs from 'command-line-args';
 import commandLineUsage from 'command-line-usage';
+import type { Config } from '@jsverse/transloco-cli/internal/keys-manager';
 
-import { optionDefinitions, sections } from './lib/cli-options';
-import { buildTranslationFiles } from './lib/keys-builder';
-import { findMissingKeys } from './lib/keys-detective';
-import { Config } from './lib/types';
-import { warnUnsupportedOptions } from './lib/utils/warn-unsupported-options';
+// Imported once the check has passed: an old Node.js can't link what the CLI loads
+const { warnDeprecatedBin } =
+  await import('@jsverse/transloco-cli/internal/deprecation');
+const {
+  allowUnknownProject,
+  buildTranslationFiles,
+  findMissingKeys,
+  optionDefinitions,
+  sections,
+  warnUnsupportedOptions,
+} = await import('@jsverse/transloco-cli/internal/keys-manager');
+
+// The action may follow options, so it's looked up the way the parser below finds it
+let action: string | undefined;
+try {
+  ({ command: action } = commandLineArgs(
+    [{ name: 'command', defaultOption: true }, ...optionDefinitions],
+    { camelCase: true, partial: true },
+  ));
+} catch {
+  // An invalid option set (e.g. a repeated --input) fails the parse below as it always did, after the notice
+}
+
+warnDeprecatedBin('transloco-keys-manager', action);
+// v8 warned about a project it can't find and went on with `src`
+allowUnknownProject();
 
 const mainDefinitions = [{ name: 'command', defaultOption: true }];
 

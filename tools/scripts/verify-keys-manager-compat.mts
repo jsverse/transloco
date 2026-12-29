@@ -1,16 +1,16 @@
 /**
- * Checks that keys-manager still extracts every key against a given
+ * Checks that `transloco extract` still extracts every key against a given
  * `@angular/compiler` / `typescript` pair, since the workspace only ever
  * installs one version of each.
  *
- * Packs the built library into a throwaway project rather than swapping the
- * root dependency: an older `@angular/compiler` breaks the dev toolchain first
+ * Packs the built CLI into a throwaway project rather than swapping the root
+ * dependency: an older `@angular/compiler` breaks the dev toolchain first
  * (`@analogjs/vite-plugin-angular` needs Angular >=21).
  *
- *   nx build transloco-keys-manager
+ *   nx build transloco-cli
  *   node tools/scripts/verify-keys-manager-compat.mts --angular=20 --typescript=5.8
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,7 +20,9 @@ const args = new Map(
     .slice(2)
     .filter((arg) => arg.startsWith('--'))
     .map((arg) => {
-      const [key, value] = arg.slice(2).split('=');
+      const separator = arg.indexOf('=');
+      const key = arg.slice(2, separator < 0 ? undefined : separator);
+      const value = separator < 0 ? undefined : arg.slice(separator + 1);
 
       return [key, value] as const;
     }),
@@ -37,7 +39,7 @@ if (!angularVersion || !typescriptVersion) {
 }
 
 const repoRoot = process.cwd();
-const distDir = join(repoRoot, 'dist', 'libs', 'transloco-keys-manager');
+const cliDistDir = join(repoRoot, 'dist', 'libs', 'transloco-cli');
 
 /**
  * Every template feature whose AST the extractors walk. `@switch` and the
@@ -78,6 +80,21 @@ const GROUPED_CASES_TEMPLATE = `
 </ng-container>
 `;
 
+/**
+ * `@boundary`/`@error` error-boundary blocks landed in Angular 22.2 and are a
+ * parse error on earlier compilers, so this only gets exercised once the
+ * resolved version supports it.
+ */
+const BOUNDARY_TEMPLATE = `
+<ng-container *transloco="let t; prefix: 'boundary'">
+  @boundary {
+    <p>{{ t('primary') }}</p>
+  } @error {
+    <p>{{ t('fallback') }}</p>
+  }
+</ng-container>
+`;
+
 const SOURCE = `
 import { translate, TranslocoService } from '@jsverse/transloco';
 
@@ -110,11 +127,20 @@ const EXPECTED = [
 
 const GROUPED_CASES_EXPECTED = ['grouped.ownBody', 'grouped.sharedBody'];
 
+const BOUNDARY_EXPECTED = ['boundary.fallback', 'boundary.primary'];
+
 /** Case groups landed in 21.1. */
 function supportsGroupedCases(version: string): boolean {
   const [major, minor] = version.split('.').map(Number);
 
   return major > 21 || (major === 21 && minor >= 1);
+}
+
+/** `@boundary`/`@error` blocks landed in 22.2. */
+function supportsBoundaryBlock(version: string): boolean {
+  const [major, minor] = version.split('.').map(Number);
+
+  return major > 22 || (major === 22 && minor >= 2);
 }
 
 function run(command: string, commandArgs: string[], cwd: string) {
@@ -139,17 +165,28 @@ function flatten(value: Record<string, unknown>, prefix = ''): string[] {
 
 const project = mkdtempSync(join(tmpdir(), 'tkm-compat-'));
 console.log(
-  `Verifying keys-manager against @angular/compiler@${angularVersion} + typescript@${typescriptVersion}`,
+  `Verifying the key extraction against @angular/compiler@${angularVersion} + typescript@${typescriptVersion}`,
 );
 console.log(`Scratch project: ${project}`);
 
 // Pack so the check runs against the published layout, bin included.
-const packOutput = run(
-  'npm',
-  ['pack', distDir, '--pack-destination', project],
-  repoRoot,
-);
-const tarball = join(project, packOutput.trim().split('\n').pop()!);
+// npm, not pnpm, on purpose: this scratch project stands in for a consumer app
+// outside the workspace, and npm is the one package manager Node always ships.
+// Runs from the scratch project, not repoRoot, so npm never picks up the
+// workspace root package.json.
+const pack = (dir: string) => {
+  const output = run(
+    'npm',
+    ['pack', dir, '--pack-destination', project],
+    project,
+  );
+
+  return join(project, output.trim().split('\n').pop()!);
+};
+// The CLI is checked as built here rather than as published: on a release commit
+// that version is not published yet, and on a PR the registry copy lacks the
+// PR's changes.
+const cliTarball = pack(cliDistDir);
 
 mkdirSync(join(project, 'src'), { recursive: true });
 writeFileSync(join(project, 'src', 'app.html'), TEMPLATE);
@@ -168,7 +205,7 @@ run(
   'npm',
   [
     'install',
-    tarball,
+    cliTarball,
     `@angular/compiler@${angularVersion}`,
     `typescript@${typescriptVersion}`,
     '--no-audit',
@@ -199,8 +236,19 @@ console.log(
     : 'Skipping grouped @case bodies - not valid syntax before Angular 21.1.',
 );
 
+const boundary = supportsBoundaryBlock(resolvedAngular);
+if (boundary) {
+  writeFileSync(join(project, 'src', 'boundary.html'), BOUNDARY_TEMPLATE);
+  expected.push(...BOUNDARY_EXPECTED);
+}
+console.log(
+  boundary
+    ? 'Including @boundary/@error block (Angular >=22.2).'
+    : 'Skipping @boundary/@error block - not valid syntax before Angular 22.2.',
+);
+
 run(
-  join(project, 'node_modules', '.bin', 'transloco-keys-manager'),
+  join(project, 'node_modules', '.bin', 'transloco'),
   ['extract', '--input', 'src', '--output', 'i18n', '--langs', 'en'],
   project,
 );
@@ -235,3 +283,39 @@ if (missing.length || unexpected.length) {
 }
 
 console.log(`\nExactly the ${expected.length} expected keys were extracted.`);
+
+// The golden cases that need `@boundary` are skipped against the workspace's
+// own compiler, so this is the only run that compares their expected files.
+if (boundary) {
+  console.log('\nRunning the @boundary golden cases...');
+  const golden = spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'vitest',
+      'run',
+      '-c',
+      'libs/transloco-cli/vitest.config.golden.ts',
+    ],
+    {
+      cwd: repoRoot,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+      env: {
+        ...process.env,
+        TRANSLOCO_BIN: join(
+          project,
+          'node_modules',
+          '@jsverse',
+          'transloco-cli',
+          'bin.js',
+        ),
+        GOLDEN_FILTER: 'boundary',
+      },
+    },
+  );
+
+  if (golden.status !== 0) {
+    process.exit(golden.status ?? 1);
+  }
+}

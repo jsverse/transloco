@@ -1,3 +1,121 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+### 🩹 Fixes
+
+- **cli:** fail fast on old Node and fix langChange migration ([#1071](https://github.com/jsverse/transloco/pull/1071))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  **transloco:** move marker to @jsverse/transloco ([#1047](https://github.com/jsverse/transloco/pull/1047))
+- ⚠️  **transloco:** move config type to core, supersede utils ([#1046](https://github.com/jsverse/transloco/pull/1046))
+- **cli:** point the legacy tool bins at the transloco CLI ([#1045](https://github.com/jsverse/transloco/pull/1045))
+
+### 🩹 Fixes
+
+- **cli:** harden init and the config lookup errors ([#1054](https://github.com/jsverse/transloco/pull/1054))
+
+### ⚠️  Breaking Changes
+
+- **transloco:** move marker to @jsverse/transloco  ([#1047](https://github.com/jsverse/transloco/pull/1047))
+- **transloco:** move config type to core, supersede utils  ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.5 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  ship the CLI tool packages as ESM ([#1043](https://github.com/jsverse/transloco/pull/1043))
+
+### 🩹 Fixes
+
+- declare missing package deps and lint manifests ([#1033](https://github.com/jsverse/transloco/pull/1033))
+
+### 🔥 Performance
+
+- ⚠️  **cli:** replace chalk, ora and fs-extra ([#1044](https://github.com/jsverse/transloco/pull/1044))
+
+### ⚠️  Breaking Changes
+
+- **cli:** replace chalk, ora and fs-extra  ([#1044](https://github.com/jsverse/transloco/pull/1044))
+- ship the CLI tool packages as ESM  ([#1043](https://github.com/jsverse/transloco/pull/1043))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.4 (2026-09-26)
+
+### 🚀 Features
+
+- ⚠️  **keys-manager:** drop @ngneat import compatibility ([#1029](https://github.com/jsverse/transloco/pull/1029))
+
+### 🔥 Performance
+
+- **keys-manager:** single-pass TS extraction without tsquery ([#1012](https://github.com/jsverse/transloco/pull/1012), [#1011](https://github.com/jsverse/transloco/issues/1011))
+
+### 📦 Build
+
+- ⚠️  **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+
+### ⚠️  Breaking Changes
+
+- **keys-manager:** drop @ngneat import compatibility  ([#1029](https://github.com/jsverse/transloco/pull/1029))
+- **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+  - TS configs (`transloco.config.ts`) are now loaded with Node's type stripping. Type imports must use `import type { TranslocoGlobalConfig }`; `ng update` migrates this automatically. Syntax that needs compiling, such as `enum` and `namespace`, is no longer supported in a config.
+  - `@jsverse/transloco-utils`, `@jsverse/transloco-keys-manager` and `@jsverse/transloco-scoped-libs` now require Node `^22.18.0 || >=24`.
+
+### ❤️ Thank You
+
+- pkurcx
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.3 (2026-09-25)
+
+### 🚀 Features
+
+- **keys-manager:** support @boundary/@error error-boundary block ([#1016](https://github.com/jsverse/transloco/pull/1016))
+- **transloco:** add TranslocoTitleStrategy to translate and reactively update router titles ([#1021](https://github.com/jsverse/transloco/pull/1021))
+- ⚠️  **keys-manager:** remove the webpack plugin ([#1024](https://github.com/jsverse/transloco/pull/1024))
+
+### 🩹 Fixes
+
+- **keys-manager:** honor the sort option for pot output ([#1026](https://github.com/jsverse/transloco/pull/1026), [#958](https://github.com/jsverse/transloco/issues/958))
+
+### ⚠️  Breaking Changes
+
+- **keys-manager:** remove the webpack plugin  ([#1024](https://github.com/jsverse/transloco/pull/1024))
+
+### ❤️ Thank You
+
+- drakeo338
+- Mohamed Ben Makhlouf @medbenmakhlouf
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.2 (2026-09-09)
+
+### 🚀 Features
+
+- **keys-manager:** publish marker as an ESM-only subpath export ([#1010](https://github.com/jsverse/transloco/pull/1010))
+
+### 🩹 Fixes
+
+- **transloco:** strip a leading BOM in keys-manager and optimize ([#1002](https://github.com/jsverse/transloco/pull/1002))
+- **transloco:** include LICENSE in all published packages ([#996](https://github.com/jsverse/transloco/pull/996))
+
+### ❤️ Thank You
+
+- Mohamed Ben Makhlouf @medbenmakhlouf
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.1 (2026-08-19)
 
 This was a version bump only for transloco-keys-manager to align it with other projects, there were no code changes.

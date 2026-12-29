@@ -1,0 +1,18 @@
+{
+  "description": "GIVEN a translations path that does not exist WHEN the keys are searched THEN it reports the path and exits with 1",
+  "args": [
+    "find",
+    "--input",
+    "src",
+    "--translations-path",
+    "i18n"
+  ],
+  "exitCode": 1,
+  "fixtures": {
+    "src": "findMissingKeys/add-missing-keys/src"
+  },
+  "stderrIncludes": [
+    "Translations path provided doesn't exist!"
+  ],
+  "allowStderr": "the error the run exits with is written to stderr"
+}

@@ -1,5 +1,8 @@
 # Transloco Keys Manager
 
+> [!WARNING]
+> The `transloco-keys-manager` bin is superseded by `transloco extract` and `transloco find` from `@jsverse/transloco-cli` and keeps working. It will be deprecated on npm in Transloco v10. `marker` is now exported by `@jsverse/transloco`.
+
 Extract translatable keys from projects that use Transloco.
 
 > This library is being migrated from [jsverse/transloco-keys-manager](https://github.com/jsverse/transloco-keys-manager) into this monorepo.
@@ -22,7 +25,6 @@ To make the process less burdensome, we've created two tools for the Transloco l
 
 - ✅ &nbsp;Extract Translate Keys
 - ✅ &nbsp;Scopes Support
-- ✅ &nbsp;Webpack Plugin
 - ✅ &nbsp;Find Missing and Extra Keys
 
 Read the full documentation on the [official Transloco documentation site](https://jsverse.gitbook.io/transloco/tools/keys-manager-tkm).

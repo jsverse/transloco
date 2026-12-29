@@ -1,0 +1,15 @@
+{
+  "description": "GIVEN an input directory that does not exist WHEN the keys are extracted THEN it reports the path, writes nothing and exits with 1",
+  "args": [
+    "extract",
+    "--input",
+    "nope",
+    "--output",
+    "i18n"
+  ],
+  "exitCode": 1,
+  "stderrIncludes": [
+    "Input path provided doesn't exist!"
+  ],
+  "allowStderr": "the error the run exits with is written to stderr"
+}

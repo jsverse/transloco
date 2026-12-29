@@ -21,6 +21,7 @@ const PACKAGE_LABELS: Record<string, string> = {
   'scoped libs': 'scoped-libs',
   'keys manager': 'keys-manager',
   validator: 'validator',
+  cli: 'cli',
 };
 
 /** Recognised answers that intentionally map to no label. */
@@ -52,7 +53,6 @@ export function normalize(option: string): string {
     .trim()
     .toLowerCase()
     .replace(/^@jsverse\//, '')
-    .replace(/^@ngneat\//, '')
     .replace(/^transloco-/, '')
     .replace(/[-_]+/g, ' ')
     .replace(/\s+/g, ' ')

@@ -1,0 +1,2 @@
+Input path provided doesn't exist!
+Pass --project <name> to take the sources of a project, or --input to name them. The projects of the workspace are: storefront, storefront-ui.

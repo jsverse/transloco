@@ -4,44 +4,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Transloco is an internationalization (i18n) library for Angular, published under the `@jsverse` npm scope. It's an Nx monorepo with 14 libraries and a playground app.
+Transloco is an internationalization (i18n) library for Angular, published under the `@jsverse` npm scope. It's an Nx monorepo with 15 libraries and a playground app.
 
 ## Common Commands
 
 ```bash
 # Development
-npm start                          # Serve playground app
-npm run commit                     # Interactive conventional commit (git-cz)
+pnpm start                         # Serve playground app
+pnpm commit                        # Interactive conventional commit (git-cz)
 
 # Build
-npm run ci:build                   # Build all packages
+pnpm ci:build                      # Build all packages
 nx build <package-name>            # Build single package
 
 # Test
-npm run ci:test                    # Test all packages
+pnpm ci:test                       # Test all packages
 nx test <package-name>             # Test single package
 nx test-library transloco          # Core library tests (Vitest)
 nx test-schematics transloco       # Core schematics tests (Vitest)
 
 # Lint
-npm run ci:lint                    # Lint all packages
+pnpm ci:lint                       # Lint all packages
 nx lint <package-name>             # Lint single package
 
 # Format (Prettier, via Nx's built-in formatter)
-npm run format                     # Format files affected vs. base branch
-npm run format:check               # Check formatting of files affected vs. base branch
-npm run ci:format                  # Check formatting of the whole repo (used in CI)
+pnpm format                        # Format files affected vs. base branch
+pnpm format:check                  # Check formatting of files affected vs. base branch
+pnpm ci:format                     # Check formatting of the whole repo (used in CI)
 
 # E2E
-npm run ci:e2e                     # Playwright E2E (CI mode, production serve)
-npm run e2e                        # Playwright E2E (local, dev serve)
+pnpm ci:e2e                        # Playwright E2E (CI mode, production serve)
+pnpm e2e                           # Playwright E2E (local, dev serve)
 ```
 
 ## Architecture
 
 ### Library Dependency Graph
 
-The core `transloco` library is the foundation. All plugin libraries depend on it:
+The core `transloco` library is the foundation. The runtime plugin libraries depend on it; the CLI and the tool packages built on it do not:
 
 - **transloco** - Core i18n: service, directive, pipe, signal API, transpiler, loader, interceptor
 - **transloco-locale** - Number/date localization using native `Intl` APIs
@@ -49,12 +49,13 @@ The core `transloco` library is the foundation. All plugin libraries depend on i
 - **transloco-persist-lang** - Persist active language (localStorage/cookie/custom)
 - **transloco-persist-translations** - Cache translations locally
 - **transloco-preload-langs** - Preload languages on app init
-- **transloco-scoped-libs** - Scoped translations for lazy-loaded features
-- **transloco-optimize** - Build-time optimization webpack plugin
-- **transloco-keys-manager** - CLI to extract/manage translation keys
-- **transloco-schematics** - `ng add`/`ng generate` schematics
-- **transloco-validator** - CLI to validate translation files
-- **transloco-utils** - Shared Node.js utilities (used by keys-manager, schematics)
+- **transloco-scoped-libs** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-scoped-libs` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco scoped-libs`
+- **transloco-optimize** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-optimize` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco optimize` (it still exits 0 when processing the files fails, but a bad argument such as `--unknown` exits nonzero)
+- **transloco-cli** - Unified `transloco` CLI with the commands `extract`, `find`, `validate`, `optimize`, `scoped-libs`, `join`, `split`, `migrate ngx-translate`, `migrate angular-i18n` and `init`; also exports `getGlobalConfig`
+- **transloco-keys-manager** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-keys-manager` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco extract` / `transloco find`; it exports nothing but its bin, `marker` is exported by `@jsverse/transloco`
+- **transloco-schematics** - `ng add`/`ng generate` schematics; its `join`, `split`, `ngx-migrate` and `ng-migrate` schematics are superseded by the CLI commands and will be deprecated in Transloco v10
+- **transloco-validator** - Shim over `transloco-cli`, which supersedes it (to be deprecated on npm in Transloco v10): the `transloco-validator` bin prints a notice saying so, keeps its own argument parsing and calls the code behind `transloco validate`
+- **transloco-utils** - Superseded, frozen config reader (`getGlobalConfig`) kept for existing consumers, to be deprecated on npm in Transloco v10. The `TranslocoGlobalConfig` type now lives in `transloco`, and `getGlobalConfig` in `transloco-cli`
 - **schematics-core** - Shared schematics utilities (internal, not published)
 
 ### Core Library Structure (`libs/transloco/src/lib/`)
@@ -76,6 +77,8 @@ All libraries and the playground use **Vitest** for unit tests, via the `@nx/vit
 
 Test utility: `@ngneat/spectator` (imported from `@ngneat/spectator/vitest`) for Angular component testing. Schematic tests (`SchematicTestRunner`) load `.ts` factories through a `@swc-node/register` require hook in `tools/vitest/setup-schematics.ts`.
 
+The CLI also has a black-box golden suite (`pnpm nx run transloco-cli:test-golden`, or `pnpm ci:golden`): every case under `libs/transloco-cli/tests/golden/cases` runs the built `transloco` bin in a throwaway directory and compares the files it wrote, its exit code and, where it is part of the contract, its output. Cases are regenerated with `GOLDEN_UPDATE=1` (see `libs/transloco-cli/tests/golden/README.md`), and existing golden cases are not edited unless the behaviour they pin down is meant to change. The default run skips the cases that need a newer `@angular/compiler` than the repository's, such as the two `@boundary` cases that need 22.2, and the golden README says how to run them.
+
 ### TypeScript Path Aliases
 
 All libraries are mapped via `tsconfig.base.json` paths (e.g., `@jsverse/transloco` -> `libs/transloco/src/index.ts`), enabling cross-library imports during development.
@@ -84,9 +87,9 @@ All libraries are mapped via `tsconfig.base.json` paths (e.g., `@jsverse/translo
 
 ### Commits
 
-Format: `type(scope): subject` (max 64 chars). Use `npm run commit` for interactive prompt.
+Format: `type(scope): subject` (max 64 chars). Use `pnpm commit` for interactive prompt.
 
-Scopes: `transloco`, `locale`, `messageformat`, `optimize`, `persist-lang`, `persist-translations`, `preload-langs`, `scoped-libs`, `utils`, `validator`, `schematics`
+Scopes: `transloco`, `cli`, `locale`, `messageformat`, `optimize`, `persist-lang`, `persist-translations`, `preload-langs`, `scoped-libs`, `utils`, `validator`, `schematics`
 
 ### Pre-commit Checks
 

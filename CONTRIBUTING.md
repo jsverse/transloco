@@ -4,11 +4,10 @@
 
 # Developing
 
-Start by installing all dependencies:
+The repo uses pnpm; its version is pinned in `package.json`'s `packageManager` field, and any other pnpm version switches to it automatically. Start by installing all dependencies:
 
 ```bash
-npm i
-yarn
+pnpm install
 ```
 
 The Transloco project is a monorepo managed by nx with the following structure:
@@ -16,16 +15,18 @@ The Transloco project is a monorepo managed by nx with the following structure:
 Packages:
 
 - transloco
-- transloco-keys-manager
+- transloco-cli (the unified `transloco` CLI, commit scope `cli`)
+- transloco-keys-manager (a shim over transloco-cli, to be deprecated in Transloco v10)
 - transloco-locale
 - transloco-messageformat
-- transloco-optimize
-- transloco-presist-lang
-- transloco-presist-translations
+- transloco-optimize (a shim over transloco-cli, to be deprecated in Transloco v10)
+- transloco-persist-lang
+- transloco-persist-translations
 - transloco-preload-langs
 - transloco-schematics
-- transloco-utils
-- transloco-validator
+- transloco-scoped-libs (a shim over transloco-cli, to be deprecated in Transloco v10)
+- transloco-utils (superseded, to be deprecated in Transloco v10)
+- transloco-validator (a shim over transloco-cli, to be deprecated in Transloco v10)
 
 Apps:
 
@@ -39,10 +40,16 @@ nx test [package-name]
 nx e2e transloco-playground-e2e
 ```
 
+The CLI also has a golden suite that runs the built `transloco` bin against committed cases, see `libs/transloco-cli/tests/golden/README.md`:
+
+```bash
+pnpm nx run transloco-cli:test-golden
+```
+
 Run the playground app:
 
 ```bash
-npm start
+pnpm start
 ```
 
 ## Contributing to the Documentation
@@ -90,8 +97,7 @@ we use the git commit messages to **generate the changelog**.
 All commits must be committed using the `commit` script:
 
 ```bash
-npm run commit
-yarn commit
+pnpm commit
 ```
 
 Choose the correct package you are making the changes for. If this is a repository-level change, you can choose the first (empty) option.

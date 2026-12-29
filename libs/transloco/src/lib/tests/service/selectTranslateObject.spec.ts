@@ -5,6 +5,8 @@ import { createService, runLoader } from '../mocks';
 import { TranslocoService } from '../../transloco.service';
 import { HashMap } from '../../utils/type.utils';
 
+import { loadLang } from './service-spec-utils';
+
 describe('selectTranslateObject', () => {
   let service: TranslocoService;
   let spy: Mock;
@@ -153,5 +155,37 @@ describe('selectTranslateObject', () => {
         'alert lang english',
       ]);
     }));
+  });
+
+  describe('The translation contains prototype keys', () => {
+    const marker = 'translocoPolluted';
+    const shapes: Record<string, string> = {
+      'a nested __proto__ key': `{"__proto__":{"${marker}":"x"}}`,
+      'a nested constructor.prototype key': `{"constructor":{"prototype":{"${marker}":"x"}}}`,
+      'a dotted __proto__ key': `{"__proto__.${marker}":"x"}`,
+      'a dotted constructor.prototype key': `{"constructor.prototype.${marker}":"x"}`,
+    };
+
+    afterEach(() => {
+      delete (Object.prototype as Record<string, unknown>)[marker];
+    });
+
+    for (const [name, group] of Object.entries(shapes)) {
+      it(`GIVEN a translation group with ${name}
+          WHEN subscribing to selectTranslateObject with the group key
+          THEN should not pollute Object.prototype`, fakeAsync(() => {
+        loadLang(service);
+        service.setTranslation(
+          JSON.parse(`{"polluting":{"title":"safe",${group.slice(1)}}`),
+          'en',
+        );
+
+        service.selectTranslateObject('polluting').subscribe(spy);
+        const translated = spy.mock.lastCall![0];
+
+        expect(({} as Record<string, unknown>)[marker]).toBeUndefined();
+        expect(translated.title).toBe('safe');
+      }));
+    }
   });
 });

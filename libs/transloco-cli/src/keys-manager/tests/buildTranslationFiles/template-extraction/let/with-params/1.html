@@ -1,0 +1,4 @@
+<ng-container *transloco="let t">
+  @let withParams = t('1', { id: 1, nested: { name: 'x' } });
+  <span>{{ withParams }}</span>
+</ng-container>

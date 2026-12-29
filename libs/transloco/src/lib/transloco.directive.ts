@@ -5,7 +5,7 @@ import {
   ElementRef,
   EmbeddedViewRef,
   inject,
-  Input,
+  input,
   OnChanges,
   OnDestroy,
   OnInit,
@@ -14,23 +14,14 @@ import {
   TemplateRef,
   ViewContainerRef,
 } from '@angular/core';
-import { forkJoin, Observable, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { OrArray } from '@jsverse/utils';
 
 import { Content, TemplateHandler } from './template-handler';
-import { TRANSLOCO_LANG } from './transloco-lang';
-import { TRANSLOCO_LOADING_TEMPLATE } from './transloco-loading-template';
-import { TRANSLOCO_SCOPE } from './transloco-scope';
+import { injectTranslocoLang } from './transloco-lang';
+import { injectLoadingTemplate } from './transloco-loading-template';
+import { injectTranslocoScope } from './transloco-scope';
 import { TranslocoService } from './transloco.service';
-import { Translation, TranslocoScope } from './transloco.types';
-import {
-  listenOrNotOperator,
-  shouldListenToLangChanges,
-} from './utils/lang.utils';
-import { resolveInlineLoader } from './utils/scope.utils';
-import { LangResolver } from './lang-resolver';
-import { ScopeResolver } from './scope-resolver';
+import { TranslationResolver } from './translation-resolver';
 import { HashMap } from './utils/type.utils';
 
 type TranslateFn = (key: string, params?: HashMap) => any;
@@ -45,42 +36,37 @@ interface ViewContext {
   selector: '[transloco]',
 })
 export class TranslocoDirective implements OnInit, OnDestroy, OnChanges {
-  private destroyRef = inject(DestroyRef);
-  private service = inject(TranslocoService);
-  private tpl = inject<TemplateRef<ViewContext>>(TemplateRef, {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly service = inject(TranslocoService);
+  private readonly tpl = inject<TemplateRef<ViewContext>>(TemplateRef, {
     optional: true,
   });
-  private providerLang = inject(TRANSLOCO_LANG, { optional: true });
-  private providerScope: OrArray<TranslocoScope> | null = inject(
-    TRANSLOCO_SCOPE,
-    { optional: true },
-  );
-  private providedLoadingTpl = inject(TRANSLOCO_LOADING_TEMPLATE, {
-    optional: true,
-  });
-  private cdr = inject(ChangeDetectorRef);
-  private host = inject(ElementRef);
-  private vcr = inject(ViewContainerRef);
-  private renderer = inject(Renderer2);
+  private readonly providerLang = injectTranslocoLang();
+  private readonly providerScope = injectTranslocoScope();
+  private readonly providedLoadingTpl = injectLoadingTemplate();
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject(ElementRef);
+  private readonly vcr = inject(ViewContainerRef);
+  private readonly renderer = inject(Renderer2);
+  private readonly translationResolver = inject(TranslationResolver);
 
   view: EmbeddedViewRef<ViewContext> | undefined;
 
   private memo = new Map<string, any>();
 
-  @Input('transloco') key: string | undefined;
-  @Input('translocoParams') params: HashMap = {};
-  @Input('translocoScope') inlineScope: string | undefined;
-  @Input('translocoPrefix') prefix: string | undefined;
-  @Input('translocoLang') inlineLang: string | undefined;
-  @Input('translocoLoadingTpl') inlineTpl: Content | undefined;
+  readonly key = input<string>(undefined, { alias: 'transloco' });
+  readonly params = input<HashMap>({}, { alias: 'translocoParams' });
+  readonly inlineScope = input<string>(undefined, { alias: 'translocoScope' });
+  readonly prefix = input<string>(undefined, { alias: 'translocoPrefix' });
+  readonly inlineLang = input<string>(undefined, { alias: 'translocoLang' });
+  readonly inlineTpl = input<Content>(undefined, {
+    alias: 'translocoLoadingTpl',
+  });
 
   private currentLang: string | undefined;
   private loaderTplHandler: TemplateHandler | undefined;
   // Whether we already rendered the view once
   private initialized = false;
-  private path: string | undefined;
-  private langResolver = new LangResolver();
-  private scopeResolver = new ScopeResolver(this.service);
   private readonly strategy = this.tpl === null ? 'attribute' : 'structural';
 
   static ngTemplateContextGuard(
@@ -91,38 +77,19 @@ export class TranslocoDirective implements OnInit, OnDestroy, OnChanges {
   }
 
   ngOnInit() {
-    const listenToLangChange = shouldListenToLangChanges(
-      this.service,
-      this.providerLang || this.inlineLang,
-    );
-
-    this.service.langChanges$
-      .pipe(
-        switchMap((activeLang) => {
-          const lang = this.langResolver.resolve({
-            inline: this.inlineLang,
-            provider: this.providerLang,
-            active: activeLang,
-          });
-
-          return Array.isArray(this.providerScope)
-            ? forkJoin(
-                this.providerScope.map((providerScope) =>
-                  this.resolveScope(lang, providerScope),
-                ),
-              )
-            : this.resolveScope(lang, this.providerScope);
-        }),
-        listenOrNotOperator(listenToLangChange),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(() => {
-        this.currentLang = this.langResolver.resolveLangBasedOnScope(
-          this.path!,
-        );
+    this.translationResolver
+      .resolve({
+        inlineLang: this.inlineLang(),
+        providerLang: this.providerLang,
+        inlineScope: this.inlineScope(),
+        providerScope: this.providerScope,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ lang }) => {
+        this.currentLang = lang;
         this.strategy === 'attribute'
           ? this.attributeStrategy()
-          : this.structuralStrategy(this.currentLang, this.prefix);
+          : this.structuralStrategy(this.currentLang, this.prefix());
         this.cdr.markForCheck();
         this.initialized = true;
       });
@@ -150,7 +117,7 @@ export class TranslocoDirective implements OnInit, OnDestroy, OnChanges {
     this.renderer.setProperty(
       this.host.nativeElement,
       'innerText',
-      this.service.translate(this.key!, this.params, this.currentLang),
+      this.service.translate(this.key()!, this.params(), this.currentLang),
     );
   }
 
@@ -193,7 +160,7 @@ export class TranslocoDirective implements OnInit, OnDestroy, OnChanges {
   }
 
   private resolveLoadingContent() {
-    return this.inlineTpl || this.providedLoadingTpl;
+    return this.inlineTpl() || this.providedLoadingTpl;
   }
 
   ngOnDestroy() {
@@ -202,19 +169,5 @@ export class TranslocoDirective implements OnInit, OnDestroy, OnChanges {
 
   private detachLoader() {
     this.loaderTplHandler?.detachView();
-  }
-
-  private resolveScope(
-    lang: string,
-    providerScope: TranslocoScope | null,
-  ): Observable<Translation | Translation[]> {
-    const resolvedScope = this.scopeResolver.resolve({
-      inline: this.inlineScope,
-      provider: providerScope,
-    });
-    this.path = this.langResolver.resolveLangPath(lang, resolvedScope);
-    const inlineLoader = resolveInlineLoader(providerScope, resolvedScope);
-
-    return this.service._loadDependencies(this.path, inlineLoader);
   }
 }

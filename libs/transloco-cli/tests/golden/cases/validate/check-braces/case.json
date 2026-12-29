@@ -1,0 +1,13 @@
+{
+  "description": "GIVEN literal braces and a translator comment WHEN validating with --check-braces THEN only the translation is reported",
+  "args": [
+    "validate",
+    "--check-braces",
+    "fr.json"
+  ],
+  "exitCode": 1,
+  "snapshot": [
+    "stdout",
+    "stderr"
+  ]
+}

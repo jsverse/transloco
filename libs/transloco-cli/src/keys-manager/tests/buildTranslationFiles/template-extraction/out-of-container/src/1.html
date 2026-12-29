@@ -1,0 +1,10 @@
+<ng-container *transloco="let t">
+  <p>{{ t('in.interpolation') }}</p>
+  <p [title]="t('in.attribute')"></p>
+  @let inside = t('in.let');
+  <p>{{ inside }}</p>
+</ng-container>
+<p>{{ t('out.interpolation') }}</p>
+<p [title]="t('out.attribute')"></p>
+@let outside = t('out.let');
+<p>{{ outside }}</p>

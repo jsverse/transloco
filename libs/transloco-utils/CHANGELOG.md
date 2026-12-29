@@ -1,3 +1,71 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+### 🩹 Fixes
+
+- upgrade glob and clear the audit findings ([#1070](https://github.com/jsverse/transloco/pull/1070))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- ⚠️  **transloco:** move config type to core, supersede utils ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ⚠️  Breaking Changes
+
+- **transloco:** move config type to core, supersede utils  ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.5 (2026-12-12)
+
+### 🩹 Fixes
+
+- declare missing package deps and lint manifests ([#1033](https://github.com/jsverse/transloco/pull/1033))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.4 (2026-09-26)
+
+### 🩹 Fixes
+
+- **utils:** load config when --config points to a file ([#1030](https://github.com/jsverse/transloco/pull/1030))
+
+### 📦 Build
+
+- ⚠️  **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+
+### ⚠️  Breaking Changes
+
+- **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+  - TS configs (`transloco.config.ts`) are now loaded with Node's type stripping. Type imports must use `import type { TranslocoGlobalConfig }`; `ng update` migrates this automatically. Syntax that needs compiling, such as `enum` and `namespace`, is no longer supported in a config.
+  - `@jsverse/transloco-utils`, `@jsverse/transloco-keys-manager` and `@jsverse/transloco-scoped-libs` now require Node `^22.18.0 || >=24`.
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.3 (2026-09-25)
+
+This was a version bump only for transloco-utils to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.2 (2026-09-09)
+
+### 🩹 Fixes
+
+- **transloco:** include LICENSE in all published packages ([#996](https://github.com/jsverse/transloco/pull/996))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.1 (2026-08-19)
 
 This was a version bump only for transloco-utils to align it with other projects, there were no code changes.

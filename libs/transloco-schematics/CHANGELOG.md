@@ -1,3 +1,81 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+This was a version bump only for transloco-schematics to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.6 (2026-12-12)
+
+### 🚀 Features
+
+- **transloco:** migrate scripts to the transloco CLI ([#1052](https://github.com/jsverse/transloco/pull/1052))
+- **cli:** add interactive init command ([#1050](https://github.com/jsverse/transloco/pull/1050))
+- **cli:** add migrate commands ([#1049](https://github.com/jsverse/transloco/pull/1049))
+- **cli:** add join and split commands ([#1048](https://github.com/jsverse/transloco/pull/1048))
+- ⚠️  **transloco:** move config type to core, supersede utils ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### 🩹 Fixes
+
+- **transloco:** add the CLI dependency without reformatting ([#1057](https://github.com/jsverse/transloco/pull/1057))
+- ⚠️  **cli:** write extracted files to the config's folder ([#1056](https://github.com/jsverse/transloco/pull/1056))
+
+### ⚠️  Breaking Changes
+
+- **cli:** write extracted files to the config's folder  ([#1056](https://github.com/jsverse/transloco/pull/1056))
+- **transloco:** move config type to core, supersede utils  ([#1046](https://github.com/jsverse/transloco/pull/1046))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.5 (2026-12-12)
+
+### 🩹 Fixes
+
+- declare missing package deps and lint manifests ([#1033](https://github.com/jsverse/transloco/pull/1033))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.4 (2026-09-26)
+
+### 📦 Build
+
+- ⚠️  **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+
+### ⚠️  Breaking Changes
+
+- **utils:** upgrade cosmiconfig to v10 ([#1031](https://github.com/jsverse/transloco/pull/1031))
+  - TS configs (`transloco.config.ts`) are now loaded with Node's type stripping. Type imports must use `import type { TranslocoGlobalConfig }`; `ng update` migrates this automatically. Syntax that needs compiling, such as `enum` and `namespace`, is no longer supported in a config.
+  - `@jsverse/transloco-utils`, `@jsverse/transloco-keys-manager` and `@jsverse/transloco-scoped-libs` now require Node `^22.18.0 || >=24`.
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.3 (2026-09-25)
+
+### 🚀 Features
+
+- ⚠️  **keys-manager:** remove the webpack plugin ([#1024](https://github.com/jsverse/transloco/pull/1024))
+
+### ⚠️  Breaking Changes
+
+- **keys-manager:** remove the webpack plugin  ([#1024](https://github.com/jsverse/transloco/pull/1024))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.2 (2026-09-09)
+
+### 🩹 Fixes
+
+- **transloco:** include LICENSE in all published packages ([#996](https://github.com/jsverse/transloco/pull/996))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.1 (2026-08-19)
 
 This was a version bump only for transloco-schematics to align it with other projects, there were no code changes.

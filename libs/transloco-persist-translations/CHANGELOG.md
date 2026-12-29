@@ -1,3 +1,39 @@
+## 9.0.0-alpha.7 (2026-12-13)
+
+This was a version bump only for transloco-persist-translations to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.6 (2026-12-12)
+
+This was a version bump only for transloco-persist-translations to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.5 (2026-12-12)
+
+### 🩹 Fixes
+
+- declare missing package deps and lint manifests ([#1033](https://github.com/jsverse/transloco/pull/1033))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
+## 9.0.0-alpha.4 (2026-09-26)
+
+This was a version bump only for transloco-persist-translations to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.3 (2026-09-25)
+
+This was a version bump only for transloco-persist-translations to align it with other projects, there were no code changes.
+
+## 9.0.0-alpha.2 (2026-09-09)
+
+### 🩹 Fixes
+
+- **transloco:** include LICENSE in all published packages ([#996](https://github.com/jsverse/transloco/pull/996))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.1 (2026-08-19)
 
 This was a version bump only for transloco-persist-translations to align it with other projects, there were no code changes.

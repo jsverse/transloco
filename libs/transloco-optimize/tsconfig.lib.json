@@ -4,9 +4,10 @@
     "esModuleInterop": true,
     "outDir": "../../dist/out-tsc",
     "sourceMap": false,
-    "declaration": false,
+    "declaration": true,
     "lib": ["es2022"],
-    "module": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "target": "ES2021",
     "allowSyntheticDefaultImports": true
   },
