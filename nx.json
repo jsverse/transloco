@@ -17,12 +17,6 @@
       "service": {
         "type": "service"
       },
-      "scam": {
-        "type": "component"
-      },
-      "scam-directive": {
-        "type": "directive"
-      },
       "guard": {
         "typeSeparator": "."
       },
@@ -93,22 +87,19 @@
       "inputs": ["default", "^production"],
       "cache": true
     },
-    "test": {
-      "cache": true
-    },
-    "@nx/vitest:test": {
-      "cache": true,
-      "inputs": [
-        "default",
-        "^production",
-        "{workspaceRoot}/tools/vitest/**/*",
-        { "env": "CI" }
-      ]
-    },
-    "@nx/eslint:lint": {
-      "inputs": ["default", "^default", "{workspaceRoot}/eslint.config.mjs"],
-      "cache": true
-    }
+    "test": [
+      {
+        "cache": true
+      },
+      {
+        "filter": {
+          "plugin": "@nx/vitest"
+        },
+        "options": {
+          "config": "./vitest.config.ts"
+        }
+      }
+    ]
   },
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "namedInputs": {
@@ -173,5 +164,97 @@
       "pattern": "releases/{version}"
     }
   },
-  "analytics": false
+  "analytics": false,
+  "affected": {
+    "legacy": true
+  },
+  "plugins": [
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testMode": "run",
+        "cwd": "workspaceRoot",
+        "testTargetName": "test"
+      },
+      "include": [
+        "apps/transloco-playground/**/*",
+        "libs/schematics-core/**/*",
+        "libs/transloco-keys-manager/**/*",
+        "libs/transloco-locale/**/*",
+        "libs/transloco-messageformat/**/*",
+        "libs/transloco-optimize/**/*",
+        "libs/transloco-persist-lang/**/*",
+        "libs/transloco-persist-translations/**/*",
+        "libs/transloco-preload-langs/**/*",
+        "libs/transloco-schematics/**/*",
+        "libs/transloco-scoped-libs/**/*",
+        "libs/transloco-utils/**/*",
+        "libs/transloco-validator/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testMode": "run",
+        "cwd": "workspaceRoot",
+        "testTargetName": "test",
+        "configFiles": {
+          "vitest.config.golden.ts": "test-golden"
+        }
+      },
+      "include": ["libs/transloco-cli/**/*"]
+    },
+    {
+      "plugin": "@nx/vitest",
+      "options": {
+        "testMode": "run",
+        "cwd": "workspaceRoot",
+        "testTargetName": "test-library",
+        "configFiles": {
+          "vitest.config.schematics.ts": "test-schematics"
+        }
+      },
+      "include": ["libs/transloco/**/*"]
+    },
+    {
+      "plugin": "@nx/eslint/plugin",
+      "options": {
+        "cwd": "workspaceRoot",
+        "targetName": "lint"
+      },
+      "include": [
+        "apps/transloco-playground/**/*",
+        "apps/transloco-playground-e2e/**/*",
+        "libs/schematics-core/**/*",
+        "libs/transloco/**/*",
+        "libs/transloco-cli/**/*",
+        "libs/transloco-keys-manager/**/*",
+        "libs/transloco-locale/**/*",
+        "libs/transloco-messageformat/**/*",
+        "libs/transloco-optimize/**/*",
+        "libs/transloco-persist-lang/**/*",
+        "libs/transloco-persist-translations/**/*",
+        "libs/transloco-preload-langs/**/*",
+        "libs/transloco-schematics/**/*",
+        "libs/transloco-scoped-libs/**/*",
+        "libs/transloco-utils/**/*",
+        "libs/transloco-validator/**/*"
+      ],
+      "exclude": [
+        "libs/transloco/migrations/**/*",
+        "libs/transloco/schematics/**/*",
+        "libs/transloco/schematics-core/**/*"
+      ]
+    },
+    {
+      "plugin": "@nx/playwright/plugin",
+      "options": {
+        "targetName": "e2e",
+        "installBrowsers": {
+          "withDeps": false
+        }
+      },
+      "include": ["apps/transloco-playground-e2e/**/*"]
+    }
+  ]
 }
