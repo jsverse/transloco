@@ -43,44 +43,12 @@ export class DefaultTranspiler implements TranslocoTranspiler {
 
   transpile({ value, params = {}, translation, key }: TranspileParams): any {
     if (isString(value)) {
-      const matcher = this.interpolationMatcher;
-      let parsedValue = value;
-      // Same length as `parsedValue`, with all inserted text blanked out. Matching
-      // on it keeps inserted text literal, while a placeholder that encloses it
-      // (a dynamic key such as `{{ a{{ b }} }}`) is still found.
-      let mask = value;
-      let paramMatch: RegExpExecArray | null;
-
-      while ((paramMatch = execFromStart(matcher, mask)) !== null) {
-        const [match, maskedName] = paramMatch;
-        const start = paramMatch.index;
-        const end = start + match.length;
-        const nameStart = start + match.indexOf(maskedName);
-        const name = parsedValue
-          .slice(nameStart, nameStart + maskedName.length)
-          .trim();
-
-        let replacement = getValue(params, name);
-        if (!isDefined(replacement)) {
-          replacement =
-            hasOwn(translation, name) && isDefined(translation[name])
-              ? this.transpile({
-                  params,
-                  translation,
-                  key,
-                  value: translation[name],
-                })
-              : '';
-        }
-
-        const text = `${replacement}`;
-        parsedValue =
-          parsedValue.slice(0, start) + text + parsedValue.slice(end);
-        mask =
-          mask.slice(0, start) + '\0'.repeat(text.length) + mask.slice(end);
-      }
-
-      return parsedValue;
+      return interpolate(
+        { value, params, translation, key },
+        value,
+        this.interpolationMatcher,
+        (nested) => this.transpile(nested),
+      );
     } else if (params) {
       if (isObject(value)) {
         value = this.handleObject({
@@ -157,6 +125,50 @@ export class DefaultTranspiler implements TranslocoTranspiler {
   }
 }
 
+/**
+ * Replaces the placeholders found in `mask`, which has the same length as `value`
+ * with all inserted text blanked out. Matching on it keeps inserted text literal,
+ * while a placeholder that encloses it (a dynamic key such as `{{ a{{ b }} }}`)
+ * is still found.
+ */
+function interpolate(
+  { value, params = {}, translation, key }: TranspileParams<string>,
+  mask: string,
+  matcher: RegExp,
+  transpile: (params: TranspileParams) => any,
+): string {
+  let parsedValue = value;
+  let paramMatch: RegExpExecArray | null;
+
+  while ((paramMatch = execFromStart(matcher, mask)) !== null) {
+    const [match, maskedName] = paramMatch;
+    const start = paramMatch.index;
+    const end = start + match.length;
+    const nameStart = start + match.indexOf(maskedName);
+    const name = parsedValue
+      .slice(nameStart, nameStart + maskedName.length)
+      .trim();
+
+    let replacement = getValue(params, name);
+    if (!isDefined(replacement)) {
+      replacement =
+        hasOwn(translation, name) && isDefined(translation[name])
+          ? transpile({ params, translation, key, value: translation[name] })
+          : '';
+    }
+
+    const text = `${replacement}`;
+    parsedValue = parsedValue.slice(0, start) + text + parsedValue.slice(end);
+    mask = mask.slice(0, start) + blank(text) + mask.slice(end);
+  }
+
+  return parsedValue;
+}
+
+function blank(text: string): string {
+  return '\0'.repeat(text.length);
+}
+
 /** A custom matcher may be a shared global RegExp, which keeps its `lastIndex`. */
 function execFromStart(matcher: RegExp, text: string): RegExpExecArray | null {
   matcher.lastIndex = 0;
@@ -189,6 +201,37 @@ export function getFunctionArgs(argsString: string): string[] {
   return args;
 }
 
+/**
+ * Whether resolving `rawArgs` to `args` inserted delimiter characters, i.e. `args`
+ * has more of them than the static text of `rawArgs`. The delimiters are read from
+ * the matched placeholders, so an overridden matcher is covered as well.
+ */
+function hasInsertedDelimiters(
+  rawArgs: string[],
+  args: string[],
+  matcher: RegExp,
+): boolean {
+  const delimiters = new Set<string>();
+  const staticArgs = rawArgs.map((arg) => {
+    let paramMatch: RegExpExecArray | null;
+    while ((paramMatch = execFromStart(matcher, arg)) !== null) {
+      const [match, name] = paramMatch;
+      for (const char of match.replace(name, '').replace(/\s/g, '')) {
+        delimiters.add(char);
+      }
+      arg =
+        arg.slice(0, paramMatch.index) +
+        arg.slice(paramMatch.index + match.length);
+    }
+
+    return arg;
+  });
+  const countDelimiters = (texts: string[]) =>
+    [...texts.join('')].filter((char) => delimiters.has(char)).length;
+
+  return countDelimiters(args) > countDelimiters(staticArgs);
+}
+
 const functionalCallRegExp = /\[\[\s*(\w+)\((.*?)\)\s*]]/g;
 
 @Injectable()
@@ -199,20 +242,26 @@ export class FunctionalTranspiler
   protected injector = inject(Injector);
 
   transpile({ value, ...rest }: TranspileParams) {
-    let transpiled = value;
     if (isString(value)) {
-      transpiled = value.replace(
+      let mask = '';
+      let maskedUntil = 0;
+      const transpiled = value.replace(
         functionalCallRegExp,
-        (match: string, functionName: string, args: string) => {
+        (match: string, functionName: string, args: string, offset: number) => {
+          let result: any;
+          let isLiteral: boolean;
           try {
             const func: TranslocoTranspilerFunction =
               this.injector.get(functionName);
 
-            const transpiledArgs = this.transpile({
-              value: getFunctionArgs(args),
-              ...rest,
-            });
-            return func.transpile(...transpiledArgs);
+            const rawArgs = getFunctionArgs(args);
+            const transpiledArgs = this.transpile({ value: rawArgs, ...rest });
+            isLiteral = hasInsertedDelimiters(
+              rawArgs,
+              transpiledArgs,
+              this.interpolationMatcher,
+            );
+            result = func.transpile(...transpiledArgs);
           } catch (e: unknown) {
             let message: string;
             if (typeof ngDevMode !== 'undefined' && ngDevMode) {
@@ -229,10 +278,25 @@ export class FunctionalTranspiler
 
             throw new Error(message, { cause: e });
           }
+
+          const text = `${result}`;
+          mask +=
+            value.slice(maskedUntil, offset) + (isLiteral ? blank(text) : text);
+          maskedUntil = offset + match.length;
+
+          return text;
         },
+      );
+      mask += value.slice(maskedUntil);
+
+      return interpolate(
+        { value: transpiled, ...rest },
+        mask,
+        this.interpolationMatcher,
+        (nested) => this.transpile(nested),
       );
     }
 
-    return super.transpile({ value: transpiled, ...rest });
+    return super.transpile({ value, ...rest });
   }
 }

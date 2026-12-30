@@ -1,4 +1,4 @@
-import { Injector } from '@angular/core';
+import { Injector, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -46,12 +46,16 @@ function transpilerFactory(config: TranslocoConfig = defaultConfig) {
   };
 }
 
-function functionTranspilerFactory() {
+function functionTranspilerFactory(
+  config: TranslocoConfig = defaultConfig,
+  transpiler: Type<TranslocoTranspiler> = FunctionalTranspiler,
+) {
   return function getFunctionalTranspiler() {
     return TestBed.configureTestingModule({
       providers: [
         { provide: Injector, useValue: injectorMock },
-        provideTranslocoTranspiler(FunctionalTranspiler),
+        provideTransloco({ config }),
+        provideTranslocoTranspiler(transpiler),
       ],
     }).inject(TRANSLOCO_TRANSPILER);
   };
@@ -255,6 +259,194 @@ describe('TranslocoTranspiler', () => {
         }),
       );
       expect(parsed).toEqual('{{ value }}');
+    });
+
+    describe('Function output', () => {
+      const translation = { secret: 'TOP-SECRET', 'a.b': 'DYN' };
+
+      it.each([
+        [
+          'a translation placeholder',
+          '[[ identity({{ u }}) ]]',
+          { u: '{{ secret }}' },
+          '{{ secret }}',
+        ],
+        [
+          'the placeholder of another param',
+          '[[ identity({{ u }}) ]]',
+          { u: '{{ other }}', other: 'OTHER' },
+          '{{ other }}',
+        ],
+        [
+          'delimiters that the function joins',
+          '[[ join({{ a }}, {{ a }}, secret, {{ b }}, {{ b }}) ]]',
+          { a: '{', b: '}' },
+          '{{secret}}',
+        ],
+        [
+          'a delimiter that the static arguments complete',
+          '[[ join({, {{ a }}, secret, }}) ]]',
+          { a: '{' },
+          '{{secret}}',
+        ],
+        [
+          'delimiters that the text around the call completes',
+          '[[ identity({{ a }}) ]] secret }} {{ secret [[ identity({{ b }}) ]]',
+          { a: '{{', b: '}}' },
+          '{{ secret }} {{ secret }}',
+        ],
+        [
+          'delimiters that another call completes',
+          '[[ identity({{ a }}) ]][[ identity(secret) ]][[ identity({{ b }}) ]]',
+          { a: '{{', b: '}}' },
+          '{{secret}}',
+        ],
+      ])(
+        `GIVEN a param whose value has %s
+        WHEN transpiling a function call that returns it
+        THEN should render the function output literally`,
+        (_, value, params, expected) => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(value, { params, translation }),
+          );
+          expect(parsed).toEqual(expected);
+        },
+      );
+
+      it(`GIVEN a referenced translation that uses a param containing a placeholder
+          WHEN transpiling a function call that receives the translation
+          THEN should render the function output literally`, () => {
+        const parsed = transpiler.transpile(
+          getTranspilerParams('[[ identity({{ greeting }}) ]]', {
+            params: { u: '{{ secret }}' },
+            translation: { ...translation, greeting: 'Hi {{ u }}' },
+          }),
+        );
+        expect(parsed).toEqual('Hi {{ secret }}');
+      });
+
+      it.each([
+        ['no arguments', '[[ template() ]]'],
+        ['a static argument', '[[ template(static) ]]'],
+        ['an ordinary param', '[[ template({{ name }}) ]]'],
+        ['static delimiters', '[[ template({, }}, {{ name }}) ]]'],
+      ])(
+        `GIVEN a function that returns a template
+        WHEN transpiling a call to it with %s
+        THEN should resolve the returned template`,
+        (_, value) => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(value, { params: { name: 'Bob' } }),
+          );
+          expect(parsed).toEqual('Hi Bob');
+        },
+      );
+
+      it(`GIVEN a call with a placeholder param between calls that return a template
+          WHEN transpiling the string
+          THEN should keep only the output of that call literal`, () => {
+        const parsed = transpiler.transpile(
+          getTranspilerParams(
+            '{{ name }}, [[ template() ]], [[ identity({{ u }}) ]], [[ template() ]], {{ name }}',
+            { params: { name: 'Bob', u: '{{ secret }}' }, translation },
+          ),
+        );
+        expect(parsed).toEqual('Bob, Hi Bob, {{ secret }}, Hi Bob, Bob');
+      });
+
+      it.each([
+        ['a static argument', '{{ a.[[ identity(b) ]] }}', {}, 'DYN'],
+        ['a param', '{{ a.[[ identity({{ p }}) ]] }}', { p: 'b' }, 'DYN'],
+        [
+          'a param with delimiters',
+          '{{ a.[[ identity({{ p }}) ]] }}',
+          { p: '{b}' },
+          'LITERAL',
+        ],
+      ])(
+        `GIVEN a placeholder that encloses a function call with %s
+        WHEN transpiling the string
+        THEN should resolve the dynamic key`,
+        (_, value, params, expected) => {
+          const parsed = transpiler.transpile(
+            getTranspilerParams(value, {
+              params,
+              translation: { ...translation, 'a.{b}': 'LITERAL' },
+            }),
+          );
+          expect(parsed).toEqual(expected);
+        },
+      );
+
+      it.each([
+        ['a number', 5, '5'],
+        ['null', null, 'null'],
+        ['undefined', undefined, 'undefined'],
+        ['an array', ['a', 'b'], 'a,b'],
+      ])(
+        `GIVEN a function that returns %s
+        WHEN transpiling a call to it
+        THEN should render it as a string`,
+        (_, returned, expected) => {
+          const spy = vi
+            .spyOn(transpilerFunctions['identity'], 'transpile')
+            .mockReturnValue(returned);
+          const parsed = transpiler.transpile(
+            getTranspilerParams('Value: [[ identity({{ u }}) ]]!', {
+              params: { u: '{' },
+            }),
+          );
+          expect(parsed).toEqual(`Value: ${expected}!`);
+          expect(spy).toHaveBeenCalledWith('{');
+          spy.mockRestore();
+        },
+      );
+    });
+
+    describe('Function output with other delimiters', () => {
+      const params = { u: '<% secret %>', name: 'Bob', t: '<', brace: '{' };
+      const translation = { secret: 'TOP-SECRET' };
+
+      class CustomMatcherTranspiler extends FunctionalTranspiler {
+        private matcher = /<%([^<%>]*?)%>/g;
+
+        protected override get interpolationMatcher() {
+          return this.matcher;
+        }
+      }
+
+      it.each([
+        [
+          'custom interpolation',
+          functionTranspilerFactory(
+            translocoConfig({ interpolation: ['<%', '%>'] }),
+          ),
+        ],
+        [
+          'an overridden matcher',
+          functionTranspilerFactory(defaultConfig, CustomMatcherTranspiler),
+        ],
+      ])(
+        `GIVEN a transpiler with %s
+        WHEN transpiling function calls with params
+        THEN should keep only inserted delimiters literal`,
+        (_, getTranspiler) => {
+          TestBed.resetTestingModule();
+          const customTranspiler = getTranspiler();
+          const transpile = (value: string) =>
+            customTranspiler.transpile(
+              getTranspilerParams(value, { params, translation }),
+            );
+
+          expect(transpile('[[ identity(<% u %>) ]]')).toEqual('<% secret %>');
+          expect(transpile('[[ join(<% t %>, % secret %>) ]]')).toEqual(
+            '<% secret %>',
+          );
+          expect(transpile('[[ join(<% brace %>, <, % name, %, >) ]]')).toEqual(
+            '{Bob',
+          );
+        },
+      );
     });
 
     describe('getFunctionArgs', () => {
