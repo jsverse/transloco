@@ -313,6 +313,18 @@ describe('TranslocoTranspiler', () => {
         },
       );
 
+      it(`GIVEN null params, such as an async pipe before its first value
+          WHEN transpiling a function call that references a translation
+          THEN should resolve the reference in the function output`, () => {
+        const parsed = transpiler.transpile({
+          ...getTranspilerParams('[[ identity({{ title }}) ]]', {
+            translation: { title: 'Title' },
+          }),
+          params: null as any,
+        });
+        expect(parsed).toEqual('Title');
+      });
+
       it(`GIVEN a referenced translation that uses a param containing a placeholder
           WHEN transpiling a function call that receives the translation
           THEN should render the function output literally`, () => {

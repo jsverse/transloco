@@ -256,11 +256,14 @@ export class FunctionalTranspiler
 
             const rawArgs = getFunctionArgs(args);
             const transpiledArgs = this.transpile({ value: rawArgs, ...rest });
-            isLiteral = hasInsertedDelimiters(
-              rawArgs,
-              transpiledArgs,
-              this.interpolationMatcher,
-            );
+            // Without params (`null`) the arguments are passed on as they are
+            isLiteral =
+              transpiledArgs !== rawArgs &&
+              hasInsertedDelimiters(
+                rawArgs,
+                transpiledArgs,
+                this.interpolationMatcher,
+              );
             result = func.transpile(...transpiledArgs);
           } catch (e: unknown) {
             let message: string;
