@@ -1,0 +1,16 @@
+{
+  "pipe.interpolation": "missing",
+  "pipe.attribute": "missing",
+  "pipe.grouped.parts": "missing",
+  "pipe.truthy": "missing",
+  "pipe.falsy": "missing",
+  "directive.attribute": "missing",
+  "directive.truthy": "missing",
+  "directive.falsy": "missing",
+  "call.interpolation": "missing",
+  "call.attribute": "missing",
+  "Send us a report": "missing",
+  "call.truthy": "missing",
+  "call.falsy": "missing",
+  "prefixed.call.key": "missing"
+}

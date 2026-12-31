@@ -1,7 +1,10 @@
 import {
+  AST,
+  Binary,
   Call,
   Interpolation,
   LiteralMap,
+  ParenthesizedExpression,
   parseTemplate as ngParseTemplate,
   ParseTemplateOptions,
   PropertyRead,
@@ -22,7 +25,7 @@ import {
   TmplAstTemplate,
   TmplAstTextAttribute,
 } from '@angular/compiler';
-import { isLiteralMap } from '@jsverse/angular-utils';
+import { isLiteralExpression, isLiteralMap } from '@jsverse/angular-utils';
 
 import { readFile } from '../../utils/file.utils';
 
@@ -189,6 +192,29 @@ export function resolveBlockChildNodes(node: BlockNode): TmplAstNode[] {
   }
 
   return node.children;
+}
+
+/**
+ * Resolves a string literal, or string literals joined with `+`. Any other
+ * operand makes the key dynamic, so nothing is resolved.
+ */
+export function resolveStaticKey(ast: AST | undefined): string | undefined {
+  if (ast instanceof ParenthesizedExpression) {
+    return resolveStaticKey(ast.expression);
+  }
+
+  if (isLiteralExpression(ast)) {
+    return typeof ast.value === 'string' ? ast.value : undefined;
+  }
+
+  if (ast instanceof Binary && ast.operation === '+') {
+    const left = resolveStaticKey(ast.left);
+    const right = resolveStaticKey(ast.right);
+
+    return left === undefined || right === undefined ? undefined : left + right;
+  }
+
+  return undefined;
 }
 
 export function resolveKeysFromLiteralMap(node: LiteralMap): string[] {

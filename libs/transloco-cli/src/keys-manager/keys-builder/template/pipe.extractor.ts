@@ -1,7 +1,6 @@
 import {
   AST,
   BindingPipe,
-  LiteralPrimitive,
   ParenthesizedExpression,
   tmplAstVisitAll,
 } from '@angular/compiler';
@@ -9,7 +8,6 @@ import {
   AstPipeCollector,
   isBindingPipe,
   isConditionalExpression,
-  isLiteralExpression,
   isLiteralMap,
   TmplPipeCollector,
 } from '@jsverse/angular-utils';
@@ -21,7 +19,11 @@ import { notNil } from '../../utils/validators.utils';
 import { coerceArray } from '../../utils/collection.utils';
 
 import { TemplateExtractorConfig } from './types';
-import { parseTemplate, resolveKeysFromLiteralMap } from './utils';
+import {
+  parseTemplate,
+  resolveStaticKey,
+  resolveKeysFromLiteralMap,
+} from './utils';
 
 export function pipeExtractor(config: TemplateExtractorConfig) {
   const parsedTemplate = parseTemplate(config);
@@ -40,21 +42,19 @@ export function pipeExtractor(config: TemplateExtractorConfig) {
 }
 
 interface KeyWithParam {
-  keyNode: LiteralPrimitive;
+  key: string;
   paramsNode: AST;
 }
 
-function resolveKeyNode(ast: OrArray<AST>): LiteralPrimitive[] {
+function resolveKeys(ast: OrArray<AST>): string[] {
   return coerceArray(ast)
     .flatMap((expression) => {
-      if (isLiteralExpression(expression)) {
-        return expression;
-      } else if (isConditionalExpression(expression)) {
-        return resolveKeyNode([expression.trueExp, expression.falseExp]);
+      if (isConditionalExpression(expression)) {
+        return resolveKeys([expression.trueExp, expression.falseExp]);
       } else if (expression instanceof ParenthesizedExpression) {
-        return resolveKeyNode(expression.expression);
+        return resolveKeys(expression.expression);
       }
-      return undefined;
+      return resolveStaticKey(expression);
     })
     .filter(notNil);
 }
@@ -72,10 +72,10 @@ function resolveKeyAndParam(
 
     return resolveKeyAndParam(nestedPipe, resolvedParams);
   } else {
-    const keyNodes = resolveKeyNode(pipe.exp);
-    if (keyNodes.length >= 1) {
-      return keyNodes.map((keyNode) => ({
-        keyNode,
+    const keys = resolveKeys(pipe.exp);
+    if (keys.length >= 1) {
+      return keys.map((key) => ({
+        key,
         paramsNode: resolvedParams,
       }));
     }
@@ -85,8 +85,8 @@ function resolveKeyAndParam(
 }
 
 function addKeysFromAst(keys: KeyWithParam[], config: ExtractorConfig): void {
-  for (const { keyNode, paramsNode } of keys) {
-    const [key, scopeAlias] = resolveAliasAndKey(keyNode.value, config.scopes);
+  for (const { key: rawKey, paramsNode } of keys) {
+    const [key, scopeAlias] = resolveAliasAndKey(rawKey, config.scopes);
     const params = isLiteralMap(paramsNode)
       ? resolveKeysFromLiteralMap(paramsNode)
       : [];

@@ -6,11 +6,7 @@ import {
   TmplAstNode,
   TmplAstTextAttribute,
 } from '@angular/compiler';
-import {
-  isConditionalExpression,
-  isLiteralExpression,
-  isLiteralMap,
-} from '@jsverse/angular-utils';
+import { isConditionalExpression, isLiteralMap } from '@jsverse/angular-utils';
 
 import { ExtractorConfig, OrArray } from '../../types';
 import { addKey } from '../add-key';
@@ -29,6 +25,7 @@ import {
   isTextAttribute,
   parseTemplate,
   resolveBlockChildNodes,
+  resolveStaticKey,
   resolveKeysFromLiteralMap,
 } from './utils';
 
@@ -96,11 +93,11 @@ function resolveKey(ast: OrArray<AST | string>): string[] {
         return expression;
       } else if (isConditionalExpression(expression)) {
         return resolveKey([expression.trueExp, expression.falseExp]);
-      } else if (isLiteralExpression(expression)) {
-        return expression.value;
       } else if (expression instanceof ParenthesizedExpression) {
         return resolveKey(expression.expression);
       }
+
+      return resolveStaticKey(expression);
     })
     .filter((key) => notNil(key) && (isString(key) || Array.isArray(key)))
     .flat();
