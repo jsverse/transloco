@@ -210,6 +210,35 @@ describe('compareKeysToFiles', () => {
     );
   });
 
+  it(`GIVEN a scope mapped by scopePathMap that also has files in the default translations folder
+      WHEN missing keys are added
+      THEN only the files of the mapped path are compared and written`, () => {
+    mockGetTranslationFilesPath.mockReturnValue(['/tmp/i18n/admin/en.json']);
+    mockNormalizedGlob.mockImplementation(((pattern: string) =>
+      pattern === 'libs/admin/i18n/*.json'
+        ? ['libs/admin/i18n/en.json']
+        : ['/tmp/i18n/admin/en.json']) as any);
+
+    compareKeysToFiles({
+      scopeToKeys: { __global: {}, admin: { key: 'value' } },
+      translationsPath: '/tmp/i18n',
+      addMissingKeys: true,
+      emitErrorOnExtraKeys: false,
+      fileFormat: 'json',
+      unflat: false,
+      scopePathMap: { admin: 'libs/admin/i18n' },
+    });
+
+    expect(mockReadFile).toHaveBeenCalledExactlyOnceWith(
+      'libs/admin/i18n/en.json',
+      { parse: true },
+    );
+    expect(mockWriteFile).toHaveBeenCalledExactlyOnceWith(
+      'libs/admin/i18n/en.json',
+      { key: 'value' },
+    );
+  });
+
   it('should leave the scoped files alone when no scopePathMap is given', () => {
     compareKeysToFiles({
       scopeToKeys: { __global: {}, admin: { key: 'value' } },
