@@ -18,6 +18,7 @@ import {
   provideTransloco,
   provideTranslocoTranspiler,
 } from '../transloco.providers';
+import { TranslocoService } from '../transloco.service';
 import { flatten } from '../utils/flat.utils';
 
 import { transpilerFunctions } from './mocks';
@@ -459,6 +460,267 @@ describe('TranslocoTranspiler', () => {
           );
         },
       );
+    });
+
+    describe('Circular key references', () => {
+      afterEach(() => {
+        vi.unstubAllGlobals();
+      });
+
+      it(`GIVEN a cycle that is reached through function arguments
+          WHEN transpiling in dev mode
+          THEN should throw the circular reference error with its path instead of a function error`, () => {
+        const translation = {
+          a: '[[ upperCase({{ b }}) ]]',
+          b: '{{ a }}',
+        };
+        vi.stubGlobal('ngDevMode', true);
+
+        expect(() =>
+          transpiler.transpile(
+            getTranspilerParams(translation.a, { key: 'a', translation }),
+          ),
+        ).toThrow('Circular key reference detected: a -> b -> a');
+      });
+
+      it(`GIVEN a translation that calls a function and references itself
+          WHEN transpiling in production mode
+          THEN should call the function once and resolve the circular reference to an empty string`, () => {
+        const translation = { a: '[[ upperCase(x) ]] {{ a }}' };
+        vi.stubGlobal('ngDevMode', false);
+
+        expect(
+          transpiler.transpile(
+            getTranspilerParams(translation.a, { key: 'a', translation }),
+          ),
+        ).toEqual('X ');
+      });
+
+      describe('GIVEN a function that returns a template referencing the key being resolved', () => {
+        const translation = { name: '[[ template() ]]' };
+        const transpileName = (params?: any) =>
+          transpiler.transpile({
+            ...getTranspilerParams(translation.name, {
+              key: 'name',
+              translation,
+            }),
+            params,
+          });
+
+        it.each([
+          ['no params', undefined],
+          ['null params', null],
+        ])(
+          `WHEN transpiling in dev mode with %s
+          THEN should throw the circular reference error with its path`,
+          (_, params) => {
+            vi.stubGlobal('ngDevMode', true);
+
+            expect(() => transpileName(params)).toThrow(
+              'Circular key reference detected: name -> name',
+            );
+          },
+        );
+
+        it(`WHEN transpiling in production mode
+            THEN should resolve the circular reference to an empty string`, () => {
+          vi.stubGlobal('ngDevMode', false);
+
+          expect(transpileName()).toEqual('Hi ');
+        });
+
+        it(`WHEN transpiling with the referenced param after a circular reference was thrown
+            THEN should resolve the template`, () => {
+          vi.stubGlobal('ngDevMode', true);
+          expect(() => transpileName()).toThrow();
+
+          expect(transpileName({ name: 'Bob' })).toEqual('Hi Bob');
+          expect(
+            transpiler.transpile(
+              getTranspilerParams('{{ name }}', { translation: { name: 'x' } }),
+            ),
+          ).toEqual('x');
+        });
+      });
+
+      it(`GIVEN null params and a cycle that is reached through function arguments
+          WHEN transpiling in dev mode
+          THEN should throw the circular reference error with its path`, () => {
+        const translation = { a: '[[ identity({{ b }}) ]]', b: '{{ a }}' };
+        vi.stubGlobal('ngDevMode', true);
+
+        expect(() =>
+          transpiler.transpile({
+            ...getTranspilerParams(translation.a, { key: 'a', translation }),
+            params: null as any,
+          }),
+        ).toThrow('Circular key reference detected: a -> b -> a');
+      });
+
+      it(`GIVEN a param whose value is a placeholder of the key being resolved
+          WHEN transpiling a function call that returns it
+          THEN should render it literally without reporting a circular reference`, () => {
+        const translation = { a: '[[ identity({{ u }}) ]]' };
+        vi.stubGlobal('ngDevMode', true);
+
+        expect(
+          transpiler.transpile(
+            getTranspilerParams(translation.a, {
+              key: 'a',
+              translation,
+              params: { u: '{{ a }}' },
+            }),
+          ),
+        ).toEqual('{{ a }}');
+      });
+
+      describe('Functions that translate through the service', () => {
+        let service: TranslocoService;
+
+        beforeEach(() => {
+          TestBed.resetTestingModule();
+          functionTranspilerFactory(
+            translocoConfig({ availableLangs: ['en'] }),
+          )();
+          service = TestBed.inject(TranslocoService);
+        });
+
+        afterEach(() => {
+          vi.restoreAllMocks();
+        });
+
+        function mockIdentity(transpile: (arg: string) => string) {
+          vi.spyOn(
+            transpilerFunctions['identity'],
+            'transpile',
+          ).mockImplementation(transpile);
+        }
+
+        describe.each([
+          ['dev', true],
+          ['production', false],
+        ])('%s mode', (_, devMode) => {
+          beforeEach(() => {
+            vi.stubGlobal('ngDevMode', devMode);
+          });
+
+          it(`GIVEN a function that translates a key being resolved with decreasing params
+              WHEN translating the key
+              THEN should resolve every level of the recursion`, () => {
+            service.setTranslation({
+              tree: '({{ row }})',
+              row: '{{ n }}[[ identity({{ n }}) ]]',
+            });
+            mockIdentity((n) =>
+              +n > 0 ? service.translate('tree', { n: +n - 1 }) : '',
+            );
+
+            expect(service.translate('tree', { n: 2 })).toEqual('(2(1(0)))');
+          });
+
+          it(`GIVEN a function that translates a key being resolved once with other params
+              WHEN translating the key
+              THEN should resolve both levels`, () => {
+            service.setTranslation({
+              greet: 'Hi {{ who }}',
+              who: '[[ identity({{ t }}) ]]',
+            });
+            mockIdentity((t) =>
+              t === 'again' ? service.translate('greet', { t: 'bob' }) : t,
+            );
+
+            expect(service.translate('greet', { t: 'again' })).toEqual(
+              'Hi Hi bob',
+            );
+          });
+        });
+
+        describe('GIVEN a cycle through a function that passes new but equal params', () => {
+          beforeEach(() => {
+            service.setTranslation({
+              c1: 'C1 {{ c2 }}',
+              c2: 'C2 [[ identity(x) ]]',
+            });
+          });
+
+          it.each([
+            ['empty params', {}],
+            ['the same param values', { a: 1, b: NaN }],
+          ])(
+            `WHEN translating in dev mode with %s
+            THEN should throw the circular reference error with its full path`,
+            (_, params) => {
+              vi.stubGlobal('ngDevMode', true);
+              mockIdentity(() => service.translate('c1', { ...params }));
+
+              expect(() => service.translate('c1', { ...params })).toThrow(
+                'Circular key reference detected: c1 -> c2 -> c1 -> c2',
+              );
+            },
+          );
+
+          it(`WHEN translating in production mode
+              THEN should resolve the circular reference to an empty string`, () => {
+            vi.stubGlobal('ngDevMode', false);
+            mockIdentity(() => service.translate('c1', {}));
+
+            expect(service.translate('c1')).toEqual('C1 C2 C1 ');
+          });
+        });
+      });
+
+      it(`GIVEN a function that transpiles another translation map while a key is being resolved
+          WHEN the inner translation references a key with the same name
+          THEN should resolve it without reporting a circular reference`, () => {
+        const outer = { start: '{{ a }}', a: 'A [[ upperCase(x) ]]' };
+        const inner = { inner: 'Inner {{ a }}', a: 'fine' };
+        const spy = vi
+          .spyOn(transpilerFunctions['upperCase'], 'transpile')
+          .mockImplementation(() =>
+            transpiler.transpile(
+              getTranspilerParams(inner.inner, {
+                key: 'inner',
+                translation: inner,
+              }),
+            ),
+          );
+
+        try {
+          expect(
+            transpiler.transpile(
+              getTranspilerParams(outer.start, {
+                key: 'start',
+                translation: outer,
+              }),
+            ),
+          ).toEqual('A Inner fine');
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it(`GIVEN a function that transpiles a key of the same translation map
+          WHEN that key references back a key that is being resolved
+          THEN should throw the circular reference error with its path`, () => {
+        const translation = { a: 'A [[ upperCase(x) ]]', x: 'X {{ a }}' };
+        const spy = vi
+          .spyOn(transpilerFunctions['upperCase'], 'transpile')
+          .mockImplementation(() =>
+            transpiler.transpile(
+              getTranspilerParams(translation.x, { key: 'x', translation }),
+            ),
+          );
+
+        try {
+          expect(() =>
+            transpiler.transpile(
+              getTranspilerParams(translation.a, { key: 'a', translation }),
+            ),
+          ).toThrow('Circular key reference detected: a -> x -> a');
+        } finally {
+          spy.mockRestore();
+        }
+      });
     });
 
     describe('getFunctionArgs', () => {
@@ -1051,6 +1313,128 @@ describe('TranslocoTranspiler', () => {
             'Transloco3',
             'Hello there Transloco1',
           ]);
+        });
+      });
+
+      describe('Circular key references', () => {
+        afterEach(() => {
+          vi.unstubAllGlobals();
+        });
+
+        function transpileKey(
+          key: string,
+          translation: Record<string, string>,
+          params?: Record<string, unknown>,
+        ) {
+          return transpiler.transpile(
+            getTranspilerParams(translation[key], { key, translation, params }),
+          );
+        }
+
+        const selfRef = {
+          recursive: `Recursive ${wrapParam('recursive')}`,
+        };
+        const indirect = {
+          a: `A ${wrapParam('b')}`,
+          b: `B ${wrapParam('a')}`,
+        };
+
+        it(`GIVEN a translation that references itself
+            WHEN transpiling it in dev mode
+            THEN should throw an error containing the recursive path`, () => {
+          vi.stubGlobal('ngDevMode', true);
+
+          expect(() => transpileKey('recursive', selfRef)).toThrow(
+            'recursive -> recursive',
+          );
+        });
+
+        it(`GIVEN two translations that reference each other
+            WHEN transpiling one of them in dev mode
+            THEN should throw an error containing the recursive path`, () => {
+          vi.stubGlobal('ngDevMode', true);
+
+          expect(() => transpileKey('a', indirect)).toThrow('a -> b -> a');
+        });
+
+        it(`GIVEN a non-cyclic translation that leads into a cycle
+            WHEN transpiling it in dev mode
+            THEN should throw an error containing the full path from the entry key`, () => {
+          vi.stubGlobal('ngDevMode', true);
+
+          expect(() =>
+            transpileKey('start', {
+              ...indirect,
+              start: `Start ${wrapParam('a')}`,
+            }),
+          ).toThrow('start -> a -> b -> a');
+        });
+
+        it(`GIVEN a translation whose dynamic key reference resolves to itself
+            WHEN transpiling it in dev mode
+            THEN should throw an error containing the recursive path`, () => {
+          vi.stubGlobal('ngDevMode', true);
+
+          expect(() =>
+            transpileKey(
+              'self',
+              { self: wrapParam(wrapParam('target')) },
+              { target: 'self' },
+            ),
+          ).toThrow('self -> self');
+        });
+
+        it(`GIVEN a translation that references itself
+            WHEN transpiling it in production mode
+            THEN should resolve the circular reference to an empty string`, () => {
+          vi.stubGlobal('ngDevMode', false);
+
+          expect(transpileKey('recursive', selfRef)).toEqual('Recursive ');
+        });
+
+        it(`GIVEN two translations that reference each other
+            WHEN transpiling one of them in production mode
+            THEN should stop at the circular reference`, () => {
+          vi.stubGlobal('ngDevMode', false);
+
+          expect(transpileKey('a', indirect)).toEqual('A B ');
+        });
+
+        it(`GIVEN a translation that references the same key twice
+            WHEN transpiling it
+            THEN should resolve both references`, () => {
+          expect(
+            transpileKey('a', {
+              a: `${wrapParam('b')} and ${wrapParam('b')}`,
+              b: 'B',
+            }),
+          ).toEqual('B and B');
+        });
+
+        it(`GIVEN two translation paths that reference the same key
+            WHEN transpiling their common ancestor
+            THEN should resolve both paths`, () => {
+          expect(
+            transpileKey('a', {
+              a: `${wrapParam('b')} ${wrapParam('c')}`,
+              b: `b-${wrapParam('d')}`,
+              c: `c-${wrapParam('d')}`,
+              d: 'd',
+            }),
+          ).toEqual('b-d c-d');
+        });
+
+        it(`GIVEN a value that is not the translation of the given key
+            WHEN it references a translation named like the key
+            THEN should resolve the reference`, () => {
+          expect(
+            transpiler.transpile(
+              getTranspilerParams(`Hello ${wrapParam('key')}`, {
+                key: 'key',
+                translation: { key: 'World' },
+              }),
+            ),
+          ).toEqual('Hello World');
         });
       });
     });
