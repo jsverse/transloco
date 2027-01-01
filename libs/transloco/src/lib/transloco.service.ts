@@ -1,4 +1,11 @@
-import { DestroyRef, inject, Injectable, type Signal } from '@angular/core';
+import {
+  DestroyRef,
+  inject,
+  Injectable,
+  signal,
+  type Signal,
+  untracked,
+} from '@angular/core';
 import {
   BehaviorSubject,
   catchError,
@@ -52,6 +59,27 @@ import {
 } from './utils/scope.utils';
 
 let _service: TranslocoService | undefined;
+
+/**
+ * Replaces a translation value with its key. Arrays and objects keep their shape,
+ * and each of their leaves is replaced with the path that leads to it (`key.0`, `key.0.title`).
+ */
+function toKeys(value: unknown, key: string): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item, index) => toKeys(item, `${key}.${index}`));
+  }
+
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([prop, item]) => [
+        prop,
+        toKeys(item, `${key}.${prop}`),
+      ]),
+    );
+  }
+
+  return key;
+}
 
 /**
  * Standalone version of {@link TranslocoService#translate} for use outside Angular's DI context.
@@ -163,6 +191,17 @@ export class TranslocoService {
    */
   readonly activeLang: Signal<string>;
 
+  private readonly showKeys = signal(false);
+
+  /**
+   * A signal that reflects whether the translation keys are rendered instead of their values.
+   *
+   * @example
+   *
+   * const label = computed(() => (this.transloco.showTranslationKeys() ? 'Show values' : 'Show keys'));
+   */
+  readonly showTranslationKeys: Signal<boolean> = this.showKeys.asReadonly();
+
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
@@ -217,6 +256,29 @@ export class TranslocoService {
       payload: getEventPayload(lang),
     });
     return this;
+  }
+
+  /**
+   * Renders the translation keys instead of their values, to find the key behind a text when debugging.
+   * A scoped key is rendered with its scope, as it is stored in the translation object.
+   * An array keeps its shape, and each of its items is rendered as the key followed by its index (`key.0`).
+   *
+   * The change is emitted through `langChanges$`, so whatever re-renders on a language change
+   * re-renders here as well (see the `reRenderOnLangChange` config).
+   *
+   * @example
+   *
+   * setShowTranslationKeys(true)
+   * setShowTranslationKeys(!service.showTranslationKeys())
+   */
+  setShowTranslationKeys(show: boolean) {
+    if (show === untracked(this.showKeys)) {
+      return this;
+    }
+
+    this.showKeys.set(show);
+
+    return this.setActiveLang(this.getActiveLang());
   }
 
   setAvailableLangs(langs: AvailableLangs) {
@@ -346,6 +408,10 @@ export class TranslocoService {
     const translation = this.getTranslation(resolveLang);
     const value = translation[key];
 
+    if (this.showKeys()) {
+      return toKeys(value, key) as T;
+    }
+
     if (!value) {
       return this._handleMissingKey(key, value, params);
     }
@@ -460,10 +526,15 @@ export class TranslocoService {
       key =
         this.config.scopes.autoPrefixKeys && scope ? `${scope}.${key}` : key;
 
-      const value = unflatten(this.getObjectByKey(translation, key));
+      const showKeys = this.showKeys();
+      const value = unflatten(this.getObjectByKey(translation, key, showKeys));
       /* If an empty object was returned we want to try and translate the key as a string and not an object */
-      return isEmpty(value)
-        ? this.translate(key, params!, lang)
+      if (isEmpty(value)) {
+        return this.translate(key, params!, lang);
+      }
+
+      return showKeys
+        ? (value as T)
         : this.parser.transpile({ value, params: params!, translation, key });
     }
 
@@ -877,13 +948,19 @@ export class TranslocoService {
     return { scope, resolveLang };
   }
 
-  private getObjectByKey(translation: Translation, key?: string) {
+  private getObjectByKey(
+    translation: Translation,
+    key?: string,
+    asKeys = false,
+  ) {
     const result: Translation = {};
     const prefix = `${key}.`;
 
     for (const currentKey in translation) {
       if (currentKey.startsWith(prefix)) {
-        result[currentKey.replace(prefix, '')] = translation[currentKey];
+        result[currentKey.replace(prefix, '')] = asKeys
+          ? toKeys(translation[currentKey], currentKey)
+          : translation[currentKey];
       }
     }
 

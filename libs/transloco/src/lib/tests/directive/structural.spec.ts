@@ -69,6 +69,37 @@ describe('Structural directive', () => {
     expect(spectator.queryHost('h2')).toHaveText('a.b.c value spanish');
   }));
 
+  it(`GIVEN structural directive with a prefix and reRenderOnLangChange enabled
+      WHEN the translation keys are shown and then hidden
+      THEN should render the prefixed keys and then the translations`, fakeAsync(() => {
+    spectator = createHost(
+      `
+        <section *transloco="let t; prefix: 'nested'">
+           <div>{{t('title') }}</div>
+           <span>{{t('desc')}}</span>
+        </section>
+     `,
+      { detectChanges: false },
+    );
+    const service = spectator.inject(TranslocoService);
+    setlistenToLangChange(service);
+    spectator.detectChanges();
+    runLoader();
+    // fakeAsync doesn't trigger CD
+    spectator.detectChanges();
+    expect(spectator.queryHost('div')).toHaveText('Title english');
+    service.setShowTranslationKeys(true);
+    runLoader();
+    spectator.detectChanges();
+    expect(spectator.queryHost('div')).toHaveExactText('nested.title');
+    expect(spectator.queryHost('span')).toHaveExactText('nested.desc');
+    service.setShowTranslationKeys(false);
+    runLoader();
+    spectator.detectChanges();
+    expect(spectator.queryHost('div')).toHaveText('Title english');
+    expect(spectator.queryHost('span')).toHaveText('Desc english');
+  }));
+
   it(`GIVEN directive with lang changes enabled
       WHEN language changes multiple times
       THEN should create embedded view only once`, fakeAsync(() => {
