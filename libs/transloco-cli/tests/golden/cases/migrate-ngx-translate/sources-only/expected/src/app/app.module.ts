@@ -1,9 +1,9 @@
 import { NgModule } from '@angular/core';
-import { TranslocoModule } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoPipe } from '@jsverse/transloco';
 import { AppComponent } from './app.component';
 
 @NgModule({
-  imports: [TranslocoModule],
+  imports: [TranslocoDirective, TranslocoPipe],
   declarations: [AppComponent],
 })
 export class AppModule {}
