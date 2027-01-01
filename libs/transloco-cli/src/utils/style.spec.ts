@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { style, styleError } from './style';
+import { isNoColor, stripEmoji, style, styleError } from './style';
 
 const red = (text: string) => `\u001B[31m${text}\u001B[39m`;
 
@@ -112,6 +112,56 @@ describe('style', () => {
       expect(style(['bgRed', 'black'], 'first', '\n  second\r\nthird\n')).toBe(
         'first \n  second\r\nthird\n',
       );
+    });
+  });
+
+  describe('with NO_COLOR set', () => {
+    beforeEach(() => {
+      // Even forced colours stay off, without Node warning about it
+      vi.stubEnv('FORCE_COLOR', '1');
+      setIsTTY(process.stdout, true);
+      setIsTTY(process.stderr, true);
+    });
+
+    it.each(['1', ''])(
+      `GIVEN NO_COLOR is %j
+        WHEN a text is styled
+        THEN it is left plain, with no ANSI codes`,
+      (value) => {
+        vi.stubEnv('NO_COLOR', value);
+
+        expect(isNoColor()).toBe(true);
+        expect(style('red', 'Something went wrong')).toBe(
+          'Something went wrong',
+        );
+        expect(styleError('red', 'Input path is missing')).toBe(
+          'Input path is missing',
+        );
+      },
+    );
+
+    it(`GIVEN NO_COLOR is not set
+        WHEN it is checked
+        THEN colours are allowed`, () => {
+      expect(isNoColor()).toBe(false);
+      expect(style('red', 'Something went wrong')).toBe(
+        red('Something went wrong'),
+      );
+    });
+  });
+
+  describe('stripEmoji', () => {
+    it(`GIVEN emoji around and inside a text
+        WHEN they are stripped
+        THEN the words and line breaks stay, without stray spaces`, () => {
+      expect(stripEmoji('\n🎉 No missing keys 🎉\n')).toBe(
+        '\nNo missing keys\n',
+      );
+      expect(stripEmoji('⚠️  Something went wrong')).toBe(
+        'Something went wrong',
+      );
+      expect(stripEmoji('Extracting 🗝')).toBe('Extracting');
+      expect(stripEmoji('👷🏗 Building')).toBe('Building');
     });
   });
 

@@ -1,6 +1,6 @@
 import debug from 'debug';
 
-import { style } from '../../utils/style';
+import { isNoColor, stripEmoji, style } from '../../utils/style';
 
 import { Spinner, startSpinner } from './spinner';
 
@@ -10,12 +10,20 @@ let spinner: Spinner;
 function noop() {}
 
 const isProd = process.env.PRODUCTION;
+
+// With `NO_COLOR` set the output is meant for a console that cannot show
+// colours or emoji, so emoji are dropped along with the colours `style`
+// already leaves out.
+function plain(msg: string) {
+  return isNoColor() ? stripEmoji(msg) : msg;
+}
+
 const defaultLogger = {
-  log: (...msg: string[]) => (isProd ? noop : console.log(...msg)),
-  warn: (msg: string) => (isProd ? noop : console.warn(`⚠️  ${msg}`)),
-  success: (msg: string) => (isProd ? noop : spinner.succeed(msg)),
+  log: (...msg: string[]) => (isProd ? noop : console.log(...msg.map(plain))),
+  warn: (msg: string) => (isProd ? noop : console.warn(plain(`⚠️  ${msg}`))),
+  success: (msg: string) => (isProd ? noop : spinner.succeed(plain(msg))),
   startSpinner: (msg: string) =>
-    isProd ? noop : (spinner = startSpinner(msg)),
+    isProd ? noop : (spinner = startSpinner(plain(msg))),
 };
 
 export function getLogger() {
@@ -31,7 +39,7 @@ export function devlog(
 ) {
   if (!debug.enabled(`tkm:${namespace}`)) return;
 
-  console.log(`\n${style('underline', `🐞 DEBUG - ${tag}:`)}`);
+  console.log(plain(`\n${style('underline', `🐞 DEBUG - ${tag}:`)}`));
   // To prevent from logging the namespace twice, we set an empty namespace and enable it
   const log = debug('');
   log.enabled = true;
