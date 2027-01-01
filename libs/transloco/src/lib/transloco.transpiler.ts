@@ -20,6 +20,71 @@ export function injectTranspiler(): TranslocoTranspiler {
   return inject(TRANSLOCO_TRANSPILER);
 }
 
+// The chain of keys currently being resolved per translation, used to detect circular key references
+const resolvingKeysByTranslation = new WeakMap<Translation, string[]>();
+
+class CircularKeyReferenceError extends Error {}
+
+function getResolvingKeys(translation: Translation): string[] {
+  let resolvingKeys = resolvingKeysByTranslation.get(translation);
+  if (!resolvingKeys) {
+    resolvingKeys = [];
+    resolvingKeysByTranslation.set(translation, resolvingKeys);
+  }
+
+  return resolvingKeys;
+}
+
+/** Marks `key` as being resolved while `resolve` runs. */
+function trackKey<T>(
+  translation: Translation,
+  key: string,
+  resolve: () => T,
+): T {
+  const resolvingKeys = getResolvingKeys(translation);
+  resolvingKeys.push(key);
+  try {
+    return resolve();
+  } finally {
+    resolvingKeys.pop();
+  }
+}
+
+/** Tracks `key` when `value` is its translation, so references back to it are detected. */
+function trackEntryKey<T>(
+  { value, translation, key }: TranspileParams<string>,
+  resolve: () => T,
+): T {
+  const isEntryKey =
+    isObject(translation) &&
+    translation[key] === value &&
+    !getResolvingKeys(translation).includes(key);
+
+  return isEntryKey ? trackKey(translation, key, resolve) : resolve();
+}
+
+function resolveKeyReference(
+  referencedKey: string,
+  { params, translation, key }: Omit<TranspileParams, 'value'>,
+  transpile: (params: TranspileParams) => any,
+): unknown {
+  const resolvingKeys = getResolvingKeys(translation);
+  if (resolvingKeys.includes(referencedKey)) {
+    if (typeof ngDevMode !== 'undefined' && ngDevMode) {
+      const path = [...resolvingKeys, referencedKey].join(' -> ');
+      throw new CircularKeyReferenceError(
+        `Circular key reference detected: ${path}`,
+      );
+    }
+
+    return '';
+  }
+
+  return trackKey(translation, referencedKey, () =>
+    transpile({ params, translation, key, value: translation[referencedKey] }),
+  );
+}
+
 export interface TranslocoTranspiler {
   transpile(params: TranspileParams): any;
 
@@ -43,11 +108,12 @@ export class DefaultTranspiler implements TranslocoTranspiler {
 
   transpile({ value, params = {}, translation, key }: TranspileParams): any {
     if (isString(value)) {
-      return interpolate(
-        { value, params, translation, key },
-        value,
-        this.interpolationMatcher,
-        (nested) => this.transpile(nested),
+      const entry = { value, params, translation, key };
+
+      return trackEntryKey(entry, () =>
+        interpolate(entry, entry.value, this.interpolationMatcher, (nested) =>
+          this.transpile(nested),
+        ),
       );
     } else if (params) {
       if (isObject(value)) {
@@ -153,7 +219,7 @@ function interpolate(
     if (!isDefined(replacement)) {
       replacement =
         hasOwn(translation, name) && isDefined(translation[name])
-          ? transpile({ params, translation, key, value: translation[name] })
+          ? resolveKeyReference(name, { params, translation, key }, transpile)
           : '';
     }
 
@@ -243,61 +309,82 @@ export class FunctionalTranspiler
 
   transpile({ value, ...rest }: TranspileParams) {
     if (isString(value)) {
-      let mask = '';
-      let maskedUntil = 0;
-      const transpiled = value.replace(
-        functionalCallRegExp,
-        (match: string, functionName: string, args: string, offset: number) => {
-          let result: any;
-          let isLiteral: boolean;
-          try {
-            const func: TranslocoTranspilerFunction =
-              this.injector.get(functionName);
+      // Track the key before calling functions, so references back to it from their arguments are detected
+      return trackEntryKey({ value, ...rest }, () => {
+        let mask = '';
+        let maskedUntil = 0;
+        const transpiled = value.replace(
+          functionalCallRegExp,
+          (
+            match: string,
+            functionName: string,
+            args: string,
+            offset: number,
+          ) => {
+            let result: any;
+            let isLiteral: boolean;
+            try {
+              const func: TranslocoTranspilerFunction =
+                this.injector.get(functionName);
 
-            const rawArgs = getFunctionArgs(args);
-            const transpiledArgs = this.transpile({ value: rawArgs, ...rest });
-            // Without params (`null`) the arguments are passed on as they are
-            isLiteral =
-              transpiledArgs !== rawArgs &&
-              hasInsertedDelimiters(
-                rawArgs,
-                transpiledArgs,
-                this.interpolationMatcher,
-              );
-            result = func.transpile(...transpiledArgs);
-          } catch (e: unknown) {
-            let message: string;
-            if (typeof ngDevMode !== 'undefined' && ngDevMode) {
-              message = `There is an error in: '${value}'. 
-                          Check that the you used the right syntax in your translation and that the implementation of ${functionName} is correct.`;
-              if ((e as Error).message.includes('NullInjectorError')) {
-                message = `You are using the '${functionName}' function in your translation but no provider was found!`;
+              const rawArgs = getFunctionArgs(args);
+              const transpiledArgs = this.transpile({
+                value: rawArgs,
+                ...rest,
+              });
+              // Without params (`null`) the arguments are passed on as they are
+              isLiteral =
+                transpiledArgs !== rawArgs &&
+                hasInsertedDelimiters(
+                  rawArgs,
+                  transpiledArgs,
+                  this.interpolationMatcher,
+                );
+              result = func.transpile(...transpiledArgs);
+            } catch (e: unknown) {
+              // Circular references only throw in dev mode, guarding the check lets production builds drop the class
+              if (
+                typeof ngDevMode !== 'undefined' &&
+                ngDevMode &&
+                e instanceof CircularKeyReferenceError
+              ) {
+                throw e;
               }
-            } else {
-              message = formatTranslocoError(
-                TranslocoErrorCode.FunctionalTranspilerInvalidSyntax,
-              );
+
+              let message: string;
+              if (typeof ngDevMode !== 'undefined' && ngDevMode) {
+                message = `There is an error in: '${value}'. 
+                          Check that the you used the right syntax in your translation and that the implementation of ${functionName} is correct.`;
+                if ((e as Error).message.includes('NullInjectorError')) {
+                  message = `You are using the '${functionName}' function in your translation but no provider was found!`;
+                }
+              } else {
+                message = formatTranslocoError(
+                  TranslocoErrorCode.FunctionalTranspilerInvalidSyntax,
+                );
+              }
+
+              throw new Error(message, { cause: e });
             }
 
-            throw new Error(message, { cause: e });
-          }
+            const text = `${result}`;
+            mask +=
+              value.slice(maskedUntil, offset) +
+              (isLiteral ? blank(text) : text);
+            maskedUntil = offset + match.length;
 
-          const text = `${result}`;
-          mask +=
-            value.slice(maskedUntil, offset) + (isLiteral ? blank(text) : text);
-          maskedUntil = offset + match.length;
+            return text;
+          },
+        );
+        mask += value.slice(maskedUntil);
 
-          return text;
-        },
-      );
-      mask += value.slice(maskedUntil);
-
-      return interpolate(
-        { value: transpiled, ...rest },
-        mask,
-        this.interpolationMatcher,
-        (nested) => this.transpile(nested),
-      );
+        return interpolate(
+          { value: transpiled, ...rest },
+          mask,
+          this.interpolationMatcher,
+          (nested) => this.transpile(nested),
+        );
+      });
     }
 
     return super.transpile({ value, ...rest });
