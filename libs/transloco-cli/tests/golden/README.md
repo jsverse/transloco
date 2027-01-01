@@ -115,7 +115,6 @@ A request for the help gets past every one of them, and past the version: `--hel
 
 These are defects of the current implementation. They are left out on purpose, so that the suite doesn't turn them into expected behaviour:
 
-- `find --file-format pot` fails while parsing the `.pot` files as JSON.
 - A `transloco.config.ts` using `export default` fails to load in a project whose `package.json` sets `"type": "commonjs"` explicitly. Without a `type`, or with `"type": "module"`, it loads: the `config-file/typescript-*` cases cover the file `ng add` generates.
 - A `transloco.config.mjs` doesn't load.
 - `extract --remove-extra-keys` on a nested translation file without `--unflat` leaves the file half flat and half nested (`libs/transloco-keys-manager/v9.md`, item 1). The in-process spec for it asserts a subset of the file for the same reason.

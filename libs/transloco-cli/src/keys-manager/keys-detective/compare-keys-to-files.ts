@@ -13,6 +13,7 @@ import { normalizedGlob } from '../utils/normalize-glob-path';
 import { buildTable } from './build-table';
 import { DiffDeleted, DiffNew, flatDiff } from './flat-diff';
 import { getTranslationFilesPath } from './get-translation-files-path';
+import { getPotKeys, readPotFile, writePotFile } from './pot-file';
 
 interface Result {
   keys: Record<string, string>;
@@ -116,7 +117,11 @@ export function compareKeysToFiles({
         translationsPath: baseFilesPath,
         fileFormat,
       });
-      const translation = readFile(filePath, { parse: true });
+      const potCatalog =
+        fileFormat === 'pot' ? readPotFile(filePath) : undefined;
+      const translation = potCatalog
+        ? getPotKeys(potCatalog)
+        : readFile(filePath, { parse: true });
       // We always build the keys flatten, so we need to make sure we compare to a flat file
       const flat = flatten<Record<string, any>, Record<string, string>>(
         translation,
@@ -135,7 +140,15 @@ export function compareKeysToFiles({
           extra: extra.filter((diff) => !diff.path[0].endsWith('.comment')),
         };
 
-        if (addMissingKeys) {
+        if (addMissingKeys && potCatalog) {
+          writePotFile(
+            filePath,
+            potCatalog,
+            Object.fromEntries(
+              missing.map((diff) => [diff.path[0], diff.rhs as string]),
+            ),
+          );
+        } else if (addMissingKeys) {
           for (const diff of missing) {
             translation[diff.path[0]] = diff.rhs;
           }

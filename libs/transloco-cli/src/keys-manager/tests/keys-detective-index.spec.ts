@@ -82,9 +82,21 @@ describe('findMissingKeys', () => {
     });
   });
 
-  it('should fail with a clear message when the format is not json', () => {
-    expect(() => findMissingKeys({ fileFormat: 'pot' } as Config)).toThrowError(
-      'find supports only json translation files, not "pot"',
+  it(`GIVEN the pot file format
+      WHEN the keys are searched
+      THEN the pot files are listed and compared`, async () => {
+    const { getTranslationFilesPath } =
+      await import('../keys-detective/get-translation-files-path');
+    vi.mocked(getTranslationFilesPath).mockReturnValue(['/tmp/i18n/en.pot']);
+
+    const { compareKeysToFiles } =
+      await import('../keys-detective/compare-keys-to-files');
+
+    findMissingKeys({ fileFormat: 'pot' } as Config);
+
+    expect(getTranslationFilesPath).toHaveBeenCalledWith('/tmp/i18n', 'pot');
+    expect(compareKeysToFiles).toHaveBeenCalledWith(
+      expect.objectContaining({ fileFormat: 'pot' }),
     );
   });
 });

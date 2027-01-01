@@ -1,0 +1,11 @@
+msgid ""
+msgstr ""
+
+msgid "1"
+msgstr "missing"
+
+msgid "5"
+msgstr "missing"
+
+msgid "a.b"
+msgstr "missing"

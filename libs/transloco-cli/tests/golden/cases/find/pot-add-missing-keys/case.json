@@ -1,0 +1,26 @@
+{
+  "description": "GIVEN the en.pot of the add-missing-keys spec WHEN the keys are searched with --file-format pot and --add-missing-keys THEN the missing keys are added to the pot file with the default value and it exits with 0",
+  "args": [
+    "find",
+    "--input",
+    "src",
+    "--translations-path",
+    "i18n",
+    "--file-format",
+    "pot",
+    "--add-missing-keys",
+    "--default-value",
+    "missing"
+  ],
+  "exitCode": 0,
+  "fixtures": {
+    "src": "findMissingKeys/add-missing-keys/src"
+  },
+  "stdoutIncludes": [
+    "File Name Missing Keys Extra Keys",
+    "en '4' --\n'c.d'"
+  ],
+  "stderrIncludes": [
+    "Added all missing keys"
+  ]
+}

@@ -1,0 +1,11 @@
+msgid ""
+msgstr ""
+
+msgid "1"
+msgstr "One"
+
+msgid "5"
+msgstr "Five"
+
+msgid "a.b"
+msgstr "A B"

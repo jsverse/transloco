@@ -1,0 +1,17 @@
+msgid ""
+msgstr "Content-Type: text/plain; charset=utf-8\n"
+
+msgid "1"
+msgstr "missing"
+
+msgid "4"
+msgstr "missing"
+
+msgid "5"
+msgstr "missing"
+
+msgid "a.b"
+msgstr "missing"
+
+msgid "c.d"
+msgstr "missing"
