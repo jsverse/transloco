@@ -18,6 +18,7 @@ import {
   provideTransloco,
   provideTranslocoTranspiler,
 } from '../transloco.providers';
+import { TranslocoService } from '../transloco.service';
 import { flatten } from '../utils/flat.utils';
 
 import { transpilerFunctions } from './mocks';
@@ -571,6 +572,101 @@ describe('TranslocoTranspiler', () => {
             }),
           ),
         ).toEqual('{{ a }}');
+      });
+
+      describe('Functions that translate through the service', () => {
+        let service: TranslocoService;
+
+        beforeEach(() => {
+          TestBed.resetTestingModule();
+          functionTranspilerFactory(
+            translocoConfig({ availableLangs: ['en'] }),
+          )();
+          service = TestBed.inject(TranslocoService);
+        });
+
+        afterEach(() => {
+          vi.restoreAllMocks();
+        });
+
+        function mockIdentity(transpile: (arg: string) => string) {
+          vi.spyOn(
+            transpilerFunctions['identity'],
+            'transpile',
+          ).mockImplementation(transpile);
+        }
+
+        describe.each([
+          ['dev', true],
+          ['production', false],
+        ])('%s mode', (_, devMode) => {
+          beforeEach(() => {
+            vi.stubGlobal('ngDevMode', devMode);
+          });
+
+          it(`GIVEN a function that translates a key being resolved with decreasing params
+              WHEN translating the key
+              THEN should resolve every level of the recursion`, () => {
+            service.setTranslation({
+              tree: '({{ row }})',
+              row: '{{ n }}[[ identity({{ n }}) ]]',
+            });
+            mockIdentity((n) =>
+              +n > 0 ? service.translate('tree', { n: +n - 1 }) : '',
+            );
+
+            expect(service.translate('tree', { n: 2 })).toEqual('(2(1(0)))');
+          });
+
+          it(`GIVEN a function that translates a key being resolved once with other params
+              WHEN translating the key
+              THEN should resolve both levels`, () => {
+            service.setTranslation({
+              greet: 'Hi {{ who }}',
+              who: '[[ identity({{ t }}) ]]',
+            });
+            mockIdentity((t) =>
+              t === 'again' ? service.translate('greet', { t: 'bob' }) : t,
+            );
+
+            expect(service.translate('greet', { t: 'again' })).toEqual(
+              'Hi Hi bob',
+            );
+          });
+        });
+
+        describe('GIVEN a cycle through a function that passes new but equal params', () => {
+          beforeEach(() => {
+            service.setTranslation({
+              c1: 'C1 {{ c2 }}',
+              c2: 'C2 [[ identity(x) ]]',
+            });
+          });
+
+          it.each([
+            ['empty params', {}],
+            ['the same param values', { a: 1, b: NaN }],
+          ])(
+            `WHEN translating in dev mode with %s
+            THEN should throw the circular reference error with its full path`,
+            (_, params) => {
+              vi.stubGlobal('ngDevMode', true);
+              mockIdentity(() => service.translate('c1', { ...params }));
+
+              expect(() => service.translate('c1', { ...params })).toThrow(
+                'Circular key reference detected: c1 -> c2 -> c1 -> c2',
+              );
+            },
+          );
+
+          it(`WHEN translating in production mode
+              THEN should resolve the circular reference to an empty string`, () => {
+            vi.stubGlobal('ngDevMode', false);
+            mockIdentity(() => service.translate('c1', {}));
+
+            expect(service.translate('c1')).toEqual('C1 C2 C1 ');
+          });
+        });
       });
 
       it(`GIVEN a function that transpiles another translation map while a key is being resolved

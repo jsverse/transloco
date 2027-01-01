@@ -20,12 +20,17 @@ export function injectTranspiler(): TranslocoTranspiler {
   return inject(TRANSLOCO_TRANSPILER);
 }
 
+interface ResolvingKey {
+  key: string;
+  params: HashMap;
+}
+
 // The chain of keys currently being resolved per translation, used to detect circular key references
-const resolvingKeysByTranslation = new WeakMap<Translation, string[]>();
+const resolvingKeysByTranslation = new WeakMap<Translation, ResolvingKey[]>();
 
 class CircularKeyReferenceError extends Error {}
 
-function getResolvingKeys(translation: Translation): string[] {
+function getResolvingKeys(translation: Translation): ResolvingKey[] {
   let resolvingKeys = resolvingKeysByTranslation.get(translation);
   if (!resolvingKeys) {
     resolvingKeys = [];
@@ -35,14 +40,22 @@ function getResolvingKeys(translation: Translation): string[] {
   return resolvingKeys;
 }
 
-/** Marks `key` as being resolved while `resolve` runs. */
+function hasSameParams(a: HashMap, b: HashMap): boolean {
+  const names = Object.keys(a);
+
+  return (
+    names.length === Object.keys(b).length &&
+    names.every((name) => hasOwn(b, name) && Object.is(a[name], b[name]))
+  );
+}
+
+/** Marks `key` as being resolved with `params` while `resolve` runs. */
 function trackKey<T>(
-  translation: Translation,
-  key: string,
+  { translation, key, params }: Omit<TranspileParams, 'value'>,
   resolve: () => T,
 ): T {
   const resolvingKeys = getResolvingKeys(translation);
-  resolvingKeys.push(key);
+  resolvingKeys.push({ key, params: params ?? {} });
   try {
     return resolve();
   } finally {
@@ -52,15 +65,13 @@ function trackKey<T>(
 
 /** Tracks `key` when `value` is its translation, so references back to it are detected. */
 function trackEntryKey<T>(
-  { value, translation, key }: TranspileParams<string>,
+  { value, ...entry }: TranspileParams<string>,
   resolve: () => T,
 ): T {
   const isEntryKey =
-    isObject(translation) &&
-    translation[key] === value &&
-    !getResolvingKeys(translation).includes(key);
+    isObject(entry.translation) && entry.translation[entry.key] === value;
 
-  return isEntryKey ? trackKey(translation, key, resolve) : resolve();
+  return isEntryKey ? trackKey(entry, resolve) : resolve();
 }
 
 function resolveKeyReference(
@@ -69,9 +80,17 @@ function resolveKeyReference(
   transpile: (params: TranspileParams) => any,
 ): unknown {
   const resolvingKeys = getResolvingKeys(translation);
-  if (resolvingKeys.includes(referencedKey)) {
+  // The same key with other params is a legitimate recursion, e.g. a function that translates it again
+  const isCircular = resolvingKeys.some(
+    (resolving) =>
+      resolving.key === referencedKey &&
+      hasSameParams(resolving.params, params ?? {}),
+  );
+  if (isCircular) {
     if (typeof ngDevMode !== 'undefined' && ngDevMode) {
-      const path = [...resolvingKeys, referencedKey].join(' -> ');
+      const path = [...resolvingKeys.map((k) => k.key), referencedKey].join(
+        ' -> ',
+      );
       throw new CircularKeyReferenceError(
         `Circular key reference detected: ${path}`,
       );
@@ -80,7 +99,7 @@ function resolveKeyReference(
     return '';
   }
 
-  return trackKey(translation, referencedKey, () =>
+  return trackKey({ translation, key: referencedKey, params }, () =>
     transpile({ params, translation, key, value: translation[referencedKey] }),
   );
 }
