@@ -215,6 +215,17 @@ function assertParser(description: string, config: MessageformatConfig) {
       expect(parsed).toEqual('Hello World');
     });
 
+    it(`GIVEN string with a param placeholder
+        WHEN transpiling with a param value that is its own placeholder
+        THEN inserts the value once, and the ICU parser still reads its braces`, () => {
+      const parsed = transpiler.transpile(
+        getTranspilerParams('Hello {{ value }}', {
+          params: { value: '{{ value }}' },
+        }),
+      );
+      expect(parsed).toEqual('Hello {{{ value }}}');
+    });
+
     it(`GIVEN simple string with multiple param placeholders
         WHEN transpiling with from and name params
         THEN interpolates all params correctly`, () => {
