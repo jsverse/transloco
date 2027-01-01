@@ -24,6 +24,7 @@ export type TranslationTestCase =
   | 'template-extraction/prefix'
   | 'template-extraction/scope'
   | 'ts-extraction/service'
+  | 'ts-extraction/factory-provider'
   | 'ts-extraction/pure-function'
   | 'ts-extraction/marker'
   | 'ts-extraction/marker-mixed-import'

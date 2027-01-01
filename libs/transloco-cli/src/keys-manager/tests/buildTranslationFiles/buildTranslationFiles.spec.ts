@@ -14,6 +14,7 @@ import { testLetExtraction } from './template-extraction/let/let-spec';
 import { testBoundaryExtraction } from './template-extraction/boundary/boundary-spec';
 import { testPrefixExtraction } from './template-extraction/prefix/prefix-spec';
 import { testScopeExtraction } from './template-extraction/scope/scope-spec';
+import { testFactoryProviderExtraction } from './ts-extraction/factory-provider/factory-provider-spec';
 import { testServiceExtraction } from './ts-extraction/service/service-spec';
 import { testPureFunctionExtraction } from './ts-extraction/pure-function/pure-function-spec';
 import { testMarkerExtraction } from './ts-extraction/marker/marker-spec';
@@ -65,6 +66,8 @@ describe.each(formats)('buildTranslationFiles in %s', (fileFormat) => {
 
   describe('Typescript Extraction', () => {
     testServiceExtraction(fileFormat);
+
+    testFactoryProviderExtraction(fileFormat);
 
     testPureFunctionExtraction(fileFormat);
 
