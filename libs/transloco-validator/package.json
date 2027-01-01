@@ -1,6 +1,6 @@
 {
   "name": "@jsverse/transloco-validator",
-  "version": "8.4.1",
+  "version": "8.4.2",
   "description": "Transloco translation files validator",
   "main": "src/lib/transloco-validator.js",
   "engines": {

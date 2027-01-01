@@ -1,6 +1,6 @@
 {
   "name": "@jsverse/transloco-persist-translations",
-  "version": "8.4.1",
+  "version": "8.4.2",
   "description": "Transloco persist translations",
   "publishConfig": {
     "access": "public"
