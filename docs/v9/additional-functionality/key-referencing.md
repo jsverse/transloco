@@ -72,7 +72,7 @@ In this case, calling `service.translate('greet', {name: 'John'})` will return:\
 
 ### Avoid Circular References
 
-Be cautious when creating key references that may result in circular references. This can lead to infinite loops and unexpected behavior.
+Avoid keys that reference each other in a circle, because they can never be resolved.
 
 **Example:**
 
@@ -87,4 +87,7 @@ Be cautious when creating key references that may result in circular references.
 
 {% endcode %}
 
-This will create a circular reference, which should be avoided.
+Calling `service.translate('key')` here results in:
+
+- **In development mode**, an error that shows the full path: `Circular key reference detected: key -> key2 -> key`.
+- **In production**, an empty string in place of the circular reference, like a missing key.
