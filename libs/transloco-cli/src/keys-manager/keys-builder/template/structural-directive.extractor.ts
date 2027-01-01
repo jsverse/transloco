@@ -35,6 +35,7 @@ import {
   parseTemplate,
   isBlockNode,
   resolveBlockChildNodes,
+  resolveStaticKey,
   resolveKeysFromLiteralMap,
 } from './utils';
 
@@ -260,8 +261,14 @@ function addKeysFromAst(
         }),
         config,
       );
-    } else if (isLiteralExpression(keyNode) && keyNode.value) {
-      const value = read ? `${read}.${keyNode.value}` : keyNode.value;
+      continue;
+    }
+
+    const rawKey = isLiteralExpression(keyNode)
+      ? keyNode.value
+      : resolveStaticKey(keyNode);
+    if (rawKey) {
+      const value = read ? `${read}.${rawKey}` : rawKey;
       const [key, scopeAlias] = resolveAliasAndKey(value, config.scopes);
       addKey({
         ...config,

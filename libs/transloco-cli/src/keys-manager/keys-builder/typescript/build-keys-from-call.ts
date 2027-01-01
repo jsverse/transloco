@@ -8,6 +8,7 @@ import type {
 import { flatten } from 'flat';
 
 import ts from '../../utils/typescript';
+import { notNil } from '../../utils/validators.utils';
 
 import { TSExtractorResult } from './types';
 
@@ -23,14 +24,38 @@ export function buildKeysFromCall(call: CallExpression): TSExtractorResult {
       ? resolveParams(paramsNode)
       : [];
 
-  let keys: string[] = [];
-  if (isStringNode(keyNode)) {
-    keys = [keyNode.text];
-  } else if (keyNode && ts.isArrayLiteralExpression(keyNode)) {
-    keys = keyNode.elements.filter(isStringNode).map((node) => node.text);
+  const keyNodes =
+    keyNode && ts.isArrayLiteralExpression(keyNode)
+      ? [...keyNode.elements]
+      : [keyNode];
+
+  return keyNodes
+    .map(resolveKey)
+    .filter(notNil)
+    .map((key) => ({ key, lang, params }));
+}
+
+/**
+ * Resolves a string literal, or string literals joined with `+`. Any other
+ * operand makes the key dynamic, so nothing is resolved.
+ */
+function resolveKey(node: Node | undefined): string | undefined {
+  if (isStringNode(node)) return node.text;
+  if (!node) return undefined;
+
+  if (ts.isParenthesizedExpression(node)) return resolveKey(node.expression);
+
+  if (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.PlusToken
+  ) {
+    const left = resolveKey(node.left);
+    const right = resolveKey(node.right);
+
+    return left === undefined || right === undefined ? undefined : left + right;
   }
 
-  return keys.map((key) => ({ key, lang, params }));
+  return undefined;
 }
 
 function isStringNode(

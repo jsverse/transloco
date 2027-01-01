@@ -1,0 +1,47 @@
+msgid ""
+msgstr ""
+"mime-version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "pipe.interpolation"
+msgstr "missing"
+
+msgid "pipe.attribute"
+msgstr "missing"
+
+msgid "pipe.grouped.parts"
+msgstr "missing"
+
+msgid "pipe.truthy"
+msgstr "missing"
+
+msgid "pipe.falsy"
+msgstr "missing"
+
+msgid "directive.attribute"
+msgstr "missing"
+
+msgid "directive.truthy"
+msgstr "missing"
+
+msgid "directive.falsy"
+msgstr "missing"
+
+msgid "call.interpolation"
+msgstr "missing"
+
+msgid "call.attribute"
+msgstr "missing"
+
+msgid "Send us a report"
+msgstr "missing"
+
+msgid "call.truthy"
+msgstr "missing"
+
+msgid "call.falsy"
+msgstr "missing"
+
+msgid "prefixed.call.key"
+msgstr "missing"

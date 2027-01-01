@@ -1,0 +1,26 @@
+<span>{{ 'pipe.' + 'interpolation' | transloco }}</span>
+<span [title]="'pipe.' + 'attribute' | transloco"></span>
+<span>{{ ('pipe.' + 'grouped') + '.parts' | transloco }}</span>
+<span>{{ (cond ? 'pipe.' + 'truthy' : 'pipe.falsy') | transloco }}</span>
+<span>{{ 'dynamic.pipe.' + name | transloco }}</span>
+<span>{{ 'dynamic.pipe.' + 4 | transloco }}</span>
+<span>{{ 'dynamic.pipe.' + 'nested.' + name | transloco }}</span>
+
+<span [transloco]="'directive.' + 'attribute'"></span>
+<span [transloco]="cond ? 'directive.' + 'truthy' : 'directive.falsy'"></span>
+<span [transloco]="'dynamic.directive.' + name"></span>
+<span [transloco]="'dynamic.directive.' + 4"></span>
+
+<ng-container *transloco="let t">
+  <span>{{ t('call.' + 'interpolation') }}</span>
+  <span [title]="t('call.' + 'attribute')"></span>
+  <a href="mailto:a@b.c">{{ t('Send us a ' + 'report') }}</a>
+  <span>{{ t(cond ? 'call.' + 'truthy' : 'call.falsy') }}</span>
+  <span>{{ t('dynamic.call.' + name) }}</span>
+  <span>{{ t('dynamic.call.' + 4) }}</span>
+  <span>{{ t('dynamic.call.' - 'minus') }}</span>
+</ng-container>
+
+<ng-container *transloco="let t; prefix: 'prefixed'">
+  <span>{{ t('call.' + 'key') }}</span>
+</ng-container>
