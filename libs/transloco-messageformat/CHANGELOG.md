@@ -1,3 +1,15 @@
+## 8.4.2 (2027-01-01)
+
+
+### 🩹 Fixes
+
+- **transloco:** render param values literally ([fd55233f](https://github.com/jsverse/transloco/commit/fd55233f))
+
+
+### ❤️  Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 8.4.1 (2026-12-12)
 
 This was a version bump only for transloco-messageformat to align it with other projects, there were no code changes.
