@@ -1,14 +1,31 @@
+import { isDefined } from '@jsverse/utils';
+
+export function hasOwn(obj: unknown, prop: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, prop);
+}
+
 export function getValue<T>(obj: T, path: keyof T) {
   if (!obj) {
     return obj;
   }
 
   /* For cases where the key is like: 'general.something.thing' */
-  if (Object.prototype.hasOwnProperty.call(obj, path)) {
+  if (hasOwn(obj, path)) {
     return obj[path];
   }
 
-  return (path as string).split('.').reduce((p, c) => p?.[c], obj as any);
+  return (path as string)
+    .split('.')
+    .reduce((p, c) => getMember(p, c), obj as any);
+}
+
+/** Reads a member, ignoring the ones every object has, such as `constructor`. */
+function getMember(obj: any, prop: string) {
+  const isBuiltIn = prop in Object.prototype;
+
+  return isDefined(obj) && (!isBuiltIn || hasOwn(obj, prop))
+    ? obj[prop]
+    : undefined;
 }
 
 export function setValue(obj: any, prop: string, val: any) {

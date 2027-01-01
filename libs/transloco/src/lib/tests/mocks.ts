@@ -114,6 +114,9 @@ export const transpilerFunctions = {
   testParams: { transpile: (v: string) => `Hello {{person}} ${v}` },
   testKeyReference: { transpile: () => `{{fromList}}` },
   returnSecondParam: { transpile: (_: any, v: string) => v },
+  identity: { transpile: (v: any) => v },
+  join: { transpile: (...args: string[]) => args.join('') },
+  template: { transpile: () => 'Hi {{ name }}' },
   throwing: {
     transpile: () => {
       throw new Error('boom');
