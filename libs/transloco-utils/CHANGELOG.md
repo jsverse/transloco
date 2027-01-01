@@ -1,3 +1,7 @@
+## 9.0.0-alpha.8 (2027-01-01)
+
+This was a version bump only for transloco-utils to align it with other projects, there were no code changes.
+
 ## 9.0.0-alpha.7 (2026-12-13)
 
 ### 🩹 Fixes

@@ -1,3 +1,14 @@
+## 9.0.0-alpha.8 (2027-01-01)
+
+### 🩹 Fixes
+
+- **transloco:** guard transpiler against circular references ([#1034](https://github.com/jsverse/transloco/pull/1034))
+- **transloco:** render param values literally ([#1092](https://github.com/jsverse/transloco/pull/1092))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.7 (2026-12-13)
 
 This was a version bump only for transloco to align it with other projects, there were no code changes.

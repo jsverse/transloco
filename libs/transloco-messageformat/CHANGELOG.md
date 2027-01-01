@@ -1,3 +1,13 @@
+## 9.0.0-alpha.8 (2027-01-01)
+
+### 🩹 Fixes
+
+- **transloco:** render param values literally ([#1092](https://github.com/jsverse/transloco/pull/1092))
+
+### ❤️ Thank You
+
+- Shahar Kazaz @shaharkazaz
+
 ## 9.0.0-alpha.7 (2026-12-13)
 
 This was a version bump only for transloco-messageformat to align it with other projects, there were no code changes.

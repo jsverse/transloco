@@ -1,3 +1,25 @@
+## 9.0.0-alpha.8 (2027-01-01)
+
+### 🚀 Features
+
+- **cli:** check for unbalanced curly braces in validator ([#1074](https://github.com/jsverse/transloco/pull/1074))
+
+### 🩹 Fixes
+
+- **cli:** extract translation keys from @let initializers ([#1075](https://github.com/jsverse/transloco/pull/1075))
+- **cli:** skip template calls no transloco container encloses ([#1076](https://github.com/jsverse/transloco/pull/1076))
+- **cli:** let a host's signal handler finish its cleanup ([#1073](https://github.com/jsverse/transloco/pull/1073))
+- **cli:** skip __proto__ keys when merging translations ([#1063](https://github.com/jsverse/transloco/pull/1063), [#978](https://github.com/jsverse/transloco/issues/978))
+- **transloco:** render param values literally ([#1092](https://github.com/jsverse/transloco/pull/1092))
+- **transloco:** guard transpiler against circular references ([#1034](https://github.com/jsverse/transloco/pull/1034))
+
+### ❤️ Thank You
+
+- Hossein Rahimi @HoosseinRahimi
+- Roman Claudiu (ClaW) @RClaudiuM
+- Shahar Kazaz @shaharkazaz
+- 小卡塔克 @Goldloli
+
 ## 9.0.0-alpha.7 (2026-12-13)
 
 ### 🩹 Fixes
