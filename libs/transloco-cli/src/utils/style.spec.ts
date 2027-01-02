@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { style, styleError } from './style';
+import { decoration, isNoColor, style, styleError } from './style';
 
 const red = (text: string) => `\u001B[31m${text}\u001B[39m`;
 
@@ -113,6 +113,57 @@ describe('style', () => {
         'first \n  second\r\nthird\n',
       );
     });
+  });
+
+  describe('with NO_COLOR set', () => {
+    beforeEach(() => {
+      // Even forced colours stay off, without Node warning about it
+      vi.stubEnv('FORCE_COLOR', '1');
+      setIsTTY(process.stdout, true);
+      setIsTTY(process.stderr, true);
+    });
+
+    it.each(['1', ''])(
+      `GIVEN NO_COLOR is %j
+        WHEN a text is styled
+        THEN it is left plain, with no ANSI codes`,
+      (value) => {
+        vi.stubEnv('NO_COLOR', value);
+
+        expect(isNoColor()).toBe(true);
+        expect(style('red', 'Something went wrong')).toBe(
+          'Something went wrong',
+        );
+        expect(styleError('red', 'Input path is missing')).toBe(
+          'Input path is missing',
+        );
+      },
+    );
+
+    it(`GIVEN NO_COLOR is not set
+        WHEN it is checked
+        THEN colours are allowed`, () => {
+      expect(isNoColor()).toBe(false);
+      expect(style('red', 'Something went wrong')).toBe(
+        red('Something went wrong'),
+      );
+    });
+  });
+
+  describe('decoration', () => {
+    it.each(['1', '', undefined])(
+      'preserves CLI decorations only when NO_COLOR is unset (%j)',
+      (value) => {
+        vi.stubEnv('NO_COLOR', value);
+        const prefix = '🕵 🔎 ';
+        const suffix = ' 🗂';
+        const text = '/tmp/project-🎉/i18n/©™®  en.json\r\n';
+
+        expect(decoration(prefix) + text + decoration(suffix)).toBe(
+          value === undefined ? prefix + text + suffix : text,
+        );
+      },
+    );
   });
 
   describe('with nothing forcing colours either way', () => {

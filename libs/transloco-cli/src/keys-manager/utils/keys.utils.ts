@@ -1,4 +1,4 @@
-import { style } from '../../utils/style';
+import { decoration, style } from '../../utils/style';
 import { messages } from '../messages';
 
 import { getLogger } from './logger';
@@ -34,7 +34,10 @@ export function checkForProblematicUnflatKeys(obj: object) {
   if (problematicKeys.length) {
     const logger = getLogger();
     logger.log(
-      style('red', '⚠️', messages.problematicKeysForUnflat(problematicKeys)),
+      style(
+        'red',
+        `${decoration('⚠️ ')}${messages.problematicKeysForUnflat(problematicKeys)}`,
+      ),
     );
   }
 }

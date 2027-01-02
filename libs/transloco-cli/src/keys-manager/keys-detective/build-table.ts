@@ -1,6 +1,6 @@
 import Table from 'cli-table3';
 
-import { style } from '../../utils/style';
+import { decoration, style } from '../../utils/style';
 import { messages } from '../messages';
 import { getLogger } from '../utils/logger';
 
@@ -82,7 +82,9 @@ export function buildTable({
       return;
     }
   } else {
-    logger.log(`\n🎉 ${messages.noMissing} 🎉\n`);
+    logger.log(
+      `\n${decoration('🎉 ')}${messages.noMissing}${decoration(' 🎉')}\n`,
+    );
   }
 
   logger.log('\n');

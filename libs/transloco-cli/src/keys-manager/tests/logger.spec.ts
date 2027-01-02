@@ -16,6 +16,7 @@ describe('logger', () => {
 
   afterEach(() => {
     process.env.PRODUCTION = originalEnv;
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
     spinnerModule.startSpinner.mockClear();
     spinnerModule.spinner.succeed.mockClear();
@@ -101,6 +102,7 @@ describe('logger', () => {
     });
 
     it('should log each variable in values', async () => {
+      vi.stubEnv('NO_COLOR', undefined);
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       debug.enable('tkm:extraction');
       // `devlog` writes per-variable output through the `debug` package's

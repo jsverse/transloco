@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { createTranslationFiles } from '../keys-builder/create-translation-files';
 import { runPrettier } from '../keys-builder/utils/run-prettier';
@@ -60,6 +60,37 @@ describe('createTranslationFiles', () => {
       expect.stringContaining('/output/en.json'),
     );
   });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['1', ''])(
+    'prints the actual file path without the owned folder decoration when NO_COLOR=%j',
+    async (value) => {
+      vi.stubEnv('NO_COLOR', value);
+      const logger = getLogger();
+      const path = '/output-🎉/en  ©™®.json';
+
+      mockBuildTranslationFile.mockReturnValue({ type: 'new', path });
+
+      await createTranslationFiles({
+        scopeToKeys: { __global: { key: 'val' } } as ScopeMap,
+        langs: ['en'],
+        output: '/output-🎉',
+        replace: false,
+        removeExtraKeys: false,
+        scopes: { aliasToScope: {} },
+        fileFormat: 'json',
+      } as any);
+
+      expect(logger.success).toHaveBeenCalledWith(
+        'Created the following translation files:',
+      );
+      expect(logger.log).toHaveBeenCalledWith(path);
+      expect(logger.log).toHaveBeenCalledWith('\n              Done!');
+    },
+  );
 
   it('should not log created files message when all files are merged', async () => {
     const logger = getLogger();

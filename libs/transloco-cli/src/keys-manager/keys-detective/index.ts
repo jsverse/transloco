@@ -1,5 +1,5 @@
 import { CliError } from '../../errors';
-import { style } from '../../utils/style';
+import { decoration, style } from '../../utils/style';
 import { setConfig } from '../config';
 import { buildKeys } from '../keys-builder/build-keys';
 import { messages } from '../messages';
@@ -32,11 +32,15 @@ export function findMissingKeys(inlineConfig: Config) {
     return;
   }
 
-  logger.log('\n 🕵 🔎', style('underline', messages.startSearch), '🔍 🕵\n');
+  logger.log(
+    `\n${decoration(' 🕵 🔎')}`,
+    style('underline', messages.startSearch),
+    `${decoration('🔍 🕵')}\n`,
+  );
   logger.startSpinner(`${messages.extract} `);
 
   const result = buildKeys(config);
-  logger.success(`${messages.extract} 🗝`);
+  logger.success(`${messages.extract}${decoration(' 🗝')}`);
 
   const { addMissingKeys, emitErrorOnExtraKeys, unflat, scopePathMap } = config;
   compareKeysToFiles({

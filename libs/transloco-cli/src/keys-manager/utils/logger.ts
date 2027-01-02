@@ -1,6 +1,8 @@
+import { format, stripVTControlCharacters } from 'node:util';
+
 import debug from 'debug';
 
-import { style } from '../../utils/style';
+import { decoration, isNoColor, style } from '../../utils/style';
 
 import { Spinner, startSpinner } from './spinner';
 
@@ -10,9 +12,11 @@ let spinner: Spinner;
 function noop() {}
 
 const isProd = process.env.PRODUCTION;
+
 const defaultLogger = {
   log: (...msg: string[]) => (isProd ? noop : console.log(...msg)),
-  warn: (msg: string) => (isProd ? noop : console.warn(`⚠️  ${msg}`)),
+  warn: (msg: string) =>
+    isProd ? noop : console.warn(`${decoration('⚠️  ')}${msg}`),
   success: (msg: string) => (isProd ? noop : spinner.succeed(msg)),
   startSpinner: (msg: string) =>
     isProd ? noop : (spinner = startSpinner(msg)),
@@ -31,10 +35,16 @@ export function devlog(
 ) {
   if (!debug.enabled(`tkm:${namespace}`)) return;
 
-  console.log(`\n${style('underline', `🐞 DEBUG - ${tag}:`)}`);
+  console.log(`\n${style('underline', `${decoration('🐞 ')}DEBUG - ${tag}:`)}`);
   // To prevent from logging the namespace twice, we set an empty namespace and enable it
   const log = debug('');
   log.enabled = true;
+  if (isNoColor()) {
+    log.log = (first: unknown, ...args: unknown[]) =>
+      process.stderr.write(
+        `${stripVTControlCharacters(format(first, ...args))}\n`,
+      );
+  }
 
   for (const [variable, value] of Object.entries(values)) {
     log(`${variable}: %O`, value);

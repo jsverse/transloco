@@ -36,7 +36,6 @@ function isUnicodeSupported() {
 // Coloured by what stderr takes, as the text is written there: not when it's
 // piped to a file, unless `FORCE_COLOR` says otherwise.
 const mark = isUnicodeSupported() ? '✔' : '√';
-const successSymbol = styleText('green', mark, { stream });
 
 // The braille frames of the default spinner need Unicode, so the plain line spinner stands in
 const spinnerStyle = isUnicodeSupported()
@@ -117,14 +116,14 @@ function showCursorWhenAborted() {
 /**
  * Shows a step in progress on stderr.
  *
- * A terminal gets an animated spinner. Anything else, a pipe or a CI log, gets
- * a line starting with `- ` when the step begins, and in both cases a line
- * starting with the check mark when it's done.
+ * A colour-capable terminal gets an animated spinner. With NO_COLOR, or in
+ * a pipe or CI log, a step gets a line starting with `- `. Success uses an
+ * uncoloured check mark with NO_COLOR.
  */
 export function startSpinner(text: string): Spinner {
   let spinner: ReturnType<typeof yoctoSpinner> | undefined;
 
-  if (isInteractive()) {
+  if (process.env.NO_COLOR === undefined && isInteractive()) {
     showCursorWhenAborted();
     // Its own handling of signals ends with the step, and a signal sent during
     // the step would be lost with it.
@@ -141,6 +140,10 @@ export function startSpinner(text: string): Spinner {
 
   return {
     succeed(text) {
+      const successSymbol =
+        process.env.NO_COLOR !== undefined
+          ? mark
+          : styleText('green', mark, { stream });
       const line = `${successSymbol} ${text}`;
 
       if (spinner?.isSpinning) {
