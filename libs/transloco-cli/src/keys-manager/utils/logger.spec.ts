@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getLogger } from './logger';
+import debug from 'debug';
+
+import { devlog, getLogger } from './logger';
 
 describe('keys-manager logger', () => {
   afterEach(() => {
@@ -44,6 +46,30 @@ describe('keys-manager logger', () => {
         2,
         expect.stringMatching(/^[✔√] Done\n$/),
       );
+    },
+  );
+
+  it.each(['1', ''])(
+    `GIVEN NO_COLOR is %j and debug colors are enabled
+      WHEN debug values are logged
+      THEN the values contain no ANSI escapes`,
+    (value) => {
+      vi.stubEnv('NO_COLOR', value);
+      const namespaces = debug.disable();
+      debug.enable('tkm:*');
+      const stderr = vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      try {
+        devlog('config', 'config', { value: { count: 1 } });
+        expect(stderr).toHaveBeenCalledOnce();
+        expect(stderr.mock.calls[0][0]).toContain('value: { count: 1 }');
+        expect(stderr.mock.calls[0][0]).not.toContain('\u001b');
+      } finally {
+        debug.enable(namespaces);
+      }
     },
   );
 

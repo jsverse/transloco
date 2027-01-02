@@ -1,3 +1,5 @@
+import { format, stripVTControlCharacters } from 'node:util';
+
 import debug from 'debug';
 
 import { isNoColor, stripEmoji, style } from '../../utils/style';
@@ -43,6 +45,12 @@ export function devlog(
   // To prevent from logging the namespace twice, we set an empty namespace and enable it
   const log = debug('');
   log.enabled = true;
+  if (isNoColor()) {
+    log.log = (first: unknown, ...args: unknown[]) =>
+      process.stderr.write(
+        `${stripVTControlCharacters(format(first, ...args))}\n`,
+      );
+  }
 
   for (const [variable, value] of Object.entries(values)) {
     log(`${variable}: %O`, value);
