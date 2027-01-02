@@ -12,13 +12,24 @@ export function isNoColor() {
   return process.env.NO_COLOR !== undefined;
 }
 
-/** Removes emoji and the spaces left around them, keeping line breaks. */
+/** Removes decorative emoji and their adjacent separators without reformatting text. */
 export function stripEmoji(text: string) {
-  return text
-    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
-    .replace(/[ \t]+(?=\n|$)/g, '')
-    .replace(/(^|\n)[ \t]+(?=\S)/g, '$1')
-    .replace(/(\S)[ \t]{2,}(?=\S)/g, '$1 ');
+  return text.replace(
+    /(?<![ \t])([ \t]*)\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*(?:[ \t]+\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*)*([ \t]*)/gu,
+    (match, before: string, after: string, offset: number) => {
+      const startOfLine =
+        offset === 0 || /[\r\n]/.test(text.charAt(offset - 1));
+      const end = offset + match.length;
+      const endOfLine = end === text.length || /[\r\n]/.test(text.charAt(end));
+
+      // Keep indentation at the start and padding after a trailing emoji.
+      if (startOfLine) return before;
+      if (endOfLine) return after;
+
+      // Keep one existing separator, including intentional spaces or tabs.
+      return before || after;
+    },
+  );
 }
 
 /**

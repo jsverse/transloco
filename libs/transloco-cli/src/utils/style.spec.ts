@@ -163,6 +163,21 @@ describe('style', () => {
       expect(stripEmoji('Extracting 🗝')).toBe('Extracting');
       expect(stripEmoji('👷🏗 Building')).toBe('Building');
     });
+
+    it(`GIVEN a plain table, paths and intentional whitespace
+        WHEN emoji are stripped
+        THEN all existing whitespace is preserved`, () => {
+      const text = '  file  name\t| extra  |  \r\nnext\t  value  \n';
+      expect(stripEmoji(text)).toBe(text);
+    });
+
+    it(`GIVEN decorative emoji next to preserved whitespace
+        WHEN the emoji and their separators are removed
+        THEN unrelated indentation and separators remain`, () => {
+      expect(stripEmoji('  🎉 file  name 🎉  \r\nleft\t🎉  right')).toBe(
+        '  file  name  \r\nleft\tright',
+      );
+    });
   });
 
   describe('with nothing forcing colours either way', () => {
