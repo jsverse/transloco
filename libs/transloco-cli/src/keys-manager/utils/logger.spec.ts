@@ -62,6 +62,12 @@ describe('keys-manager logger', () => {
       THEN the values contain no ANSI escapes`,
     (value) => {
       vi.stubEnv('NO_COLOR', value);
+      const inspectOpts = debug.inspectOpts;
+      if (!inspectOpts) throw new Error('Expected Node debug inspect options');
+      const colorOption = Object.getOwnPropertyDescriptor(
+        inspectOpts,
+        'colors',
+      );
       const namespaces = debug.disable();
       debug.enable('tkm:*');
       const stderr = vi
@@ -70,11 +76,17 @@ describe('keys-manager logger', () => {
       vi.spyOn(console, 'log').mockImplementation(() => {});
 
       try {
+        inspectOpts.colors = true;
         devlog('config', 'config', { value: { count: 1 } });
         expect(stderr).toHaveBeenCalledOnce();
         expect(stderr.mock.calls[0][0]).toContain('value: { count: 1 }');
         expect(stderr.mock.calls[0][0]).not.toContain('\u001b');
       } finally {
+        if (colorOption) {
+          Object.defineProperty(inspectOpts, 'colors', colorOption);
+        } else {
+          delete inspectOpts.colors;
+        }
         debug.enable(namespaces);
       }
     },
