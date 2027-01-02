@@ -49,6 +49,8 @@ transloco extract --input src/app --output src/assets/i18n --langs en es
 
 The languages are separate arguments, `--langs en es`. A comma inside a value (`--langs en,es`) is rejected with exit code `1`, as it would be one language named `en,es` and write a file of that name. Only what is typed on the command line is checked: `langs` in the config file is taken as it is.
 
+Set `NO_COLOR` (including an empty value) for plain keys-manager output in `extract`, `find` and the legacy `transloco-keys-manager` bin. It takes precedence over `FORCE_COLOR` for their own styling, disables animated spinners and omits decorative emoji while preserving reported paths, translation keys and the uncoloured progress check mark.
+
 `extract` and `find` need `@angular/compiler` and `typescript`, and `migrate angular-i18n` needs `@angular/compiler`, which every Angular project has. They are optional peer dependencies, so the other commands run without them.
 
 Without `--project`, the default project of the workspace gives the source root, or else its first one, and `src` when the workspace configs have none, as in an Nx workspace without a root project. When the sources aren't found there, the error lists the projects of the workspace to pick from with `--project`.
