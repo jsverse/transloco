@@ -73,6 +73,18 @@ describe('keys-manager logger', () => {
     },
   );
 
+  it(`GIVEN NO_COLOR and a table of translation keys
+      WHEN raw text is logged
+      THEN all keys and their layout are intact`, () => {
+    vi.stubEnv('NO_COLOR', '1');
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const table = '| brand.Acme™ | status.🎉 | offer ©2027   |';
+
+    getLogger().logRaw(table);
+
+    expect(log).toHaveBeenCalledExactlyOnceWith(table);
+  });
+
   it(`GIVEN NO_COLOR is not set
       WHEN a message with emoji is logged
       THEN it is printed as it is`, () => {

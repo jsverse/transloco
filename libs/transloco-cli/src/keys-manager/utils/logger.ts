@@ -22,6 +22,8 @@ function plain(msg: string) {
 
 const defaultLogger = {
   log: (...msg: string[]) => (isProd ? noop : console.log(...msg.map(plain))),
+  // Tables contain user-supplied translation keys, not decorative emoji.
+  logRaw: (msg: string) => (isProd ? noop : console.log(msg)),
   warn: (msg: string) => (isProd ? noop : console.warn(plain(`⚠️  ${msg}`))),
   success: (msg: string) => (isProd ? noop : spinner.succeed(plain(msg))),
   startSpinner: (msg: string) =>

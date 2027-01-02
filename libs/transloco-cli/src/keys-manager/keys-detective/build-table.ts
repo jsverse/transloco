@@ -63,7 +63,7 @@ export function buildTable({
       table.push(row);
     }
 
-    logger.log(table.toString());
+    logger.logRaw(table.toString());
     if (displayAddedMsg) {
       if (addMissingKeys) {
         logger.success(`Added all missing keys\n`);

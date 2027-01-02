@@ -6,6 +6,7 @@ import { getLogger } from '../utils/logger';
 vi.mock('../utils/logger', () => {
   const mockLogger = {
     log: vi.fn(),
+    logRaw: vi.fn(),
     success: vi.fn(),
     startSpinner: vi.fn(),
   };
@@ -24,6 +25,7 @@ describe('buildTable', () => {
     vi.spyOn(process, 'exit').mockImplementation((() => {}) as any);
     process.exitCode = undefined;
     vi.mocked(getLogger().log).mockClear();
+    vi.mocked(getLogger().logRaw).mockClear();
     vi.mocked(getLogger().success).mockClear();
   });
 
@@ -58,7 +60,7 @@ describe('buildTable', () => {
     });
 
     expect(process.exit).not.toHaveBeenCalled();
-    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('--'));
+    expect(logger.logRaw).toHaveBeenCalledWith(expect.stringContaining('--'));
   });
 
   it('should display "--" for extra column when no extra keys', () => {
@@ -77,7 +79,7 @@ describe('buildTable', () => {
     });
 
     expect(process.exit).not.toHaveBeenCalled();
-    expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('--'));
+    expect(logger.logRaw).toHaveBeenCalledWith(expect.stringContaining('--'));
   });
 
   afterEach(() => {
