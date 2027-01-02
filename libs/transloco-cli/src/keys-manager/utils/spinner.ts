@@ -140,9 +140,10 @@ export function startSpinner(text: string): Spinner {
 
   return {
     succeed(text) {
-      const successSymbol = process.env.NO_COLOR !== undefined
-        ? mark
-        : styleText('green', mark, { stream });
+      const successSymbol =
+        process.env.NO_COLOR !== undefined
+          ? mark
+          : styleText('green', mark, { stream });
       const line = `${successSymbol} ${text}`;
 
       if (spinner?.isSpinning) {
