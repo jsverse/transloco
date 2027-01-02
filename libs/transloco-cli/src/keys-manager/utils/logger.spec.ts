@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import debug from 'debug';
 
+import { decoration } from '../../utils/style';
+import { buildTable } from '../keys-detective/build-table';
+
+import { checkForProblematicUnflatKeys } from './keys.utils';
 import { devlog, getLogger } from './logger';
 
 describe('keys-manager logger', () => {
@@ -11,18 +15,22 @@ describe('keys-manager logger', () => {
 
   it.each(['1', ''])(
     `GIVEN NO_COLOR is %j
-      WHEN a message with emoji is logged
-      THEN the emoji are dropped`,
+      WHEN CLI decorations and arbitrary user text are logged
+      THEN only CLI decorations are omitted`,
     (value) => {
       vi.stubEnv('NO_COLOR', value);
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      getLogger().log('\n🎉 No missing keys 🎉\n');
-      getLogger().warn('Something went wrong');
+      getLogger().log(
+        `\n${decoration('🎉 ')}No missing keys${decoration(' 🎉')}\n`,
+      );
+      getLogger().warn('Something went wrong: brand.🎉 ©™®  key');
 
       expect(log).toHaveBeenCalledWith('\nNo missing keys\n');
-      expect(warn).toHaveBeenCalledWith('Something went wrong');
+      expect(warn).toHaveBeenCalledWith(
+        'Something went wrong: brand.🎉 ©™®  key',
+      );
     },
   );
 
@@ -37,8 +45,8 @@ describe('keys-manager logger', () => {
         .spyOn(process.stderr, 'write')
         .mockImplementation(() => true);
 
-      getLogger().startSpinner('Extracting 🗝');
-      getLogger().success('🎉 Done');
+      getLogger().startSpinner(`Extracting${decoration(' 🗝')}`);
+      getLogger().success(`${decoration('🎉 ')}Done`);
 
       expect(stderr).toHaveBeenNthCalledWith(1, '- Extracting\n');
       expect(stderr).toHaveBeenNthCalledWith(
@@ -72,17 +80,51 @@ describe('keys-manager logger', () => {
     },
   );
 
-  it(`GIVEN NO_COLOR and a table of translation keys
-      WHEN raw text is logged
-      THEN all keys and their layout are intact`, () => {
-    vi.stubEnv('NO_COLOR', '1');
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const table = '| brand.Acme™ | status.🎉 | offer ©2027   |';
+  it.each(['1', '', undefined])(
+    'keeps paths, keys, and tables untouched with NO_COLOR=%j',
+    (value) => {
+      vi.stubEnv('NO_COLOR', value);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const path = '/tmp/project-🎉/i18n/en  ©™®.json';
+      const table = '| brand.Acme™ | status.🎉 | offer ©2027   |';
 
-    getLogger().logRaw(table);
+      getLogger().log(path, table);
 
-    expect(log).toHaveBeenCalledExactlyOnceWith(table);
-  });
+      expect(log).toHaveBeenCalledExactlyOnceWith(path, table);
+    },
+  );
+
+  it.each(['1', ''])(
+    'preserves real warning keys and detective report data with NO_COLOR=%j',
+    (value) => {
+      vi.stubEnv('NO_COLOR', value);
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+      checkForProblematicUnflatKeys({
+        'brand.🎉': 'parent',
+        'brand.🎉.child  ©™®': 'child',
+      });
+      const warning = log.mock.calls[0][0];
+      expect(warning).toContain('"brand.🎉"');
+      expect(warning).toContain('"brand.🎉.child  ©™®"');
+      expect(warning).not.toContain('⚠️');
+
+      getLogger().startSpinner('Checking');
+      buildTable({
+        langs: ['en'],
+        diffsPerLang: {
+          en: {
+            missing: [{ kind: 'N', path: ['brand.🎉'], rhs: 'value' }],
+            extra: [],
+          },
+        },
+        addMissingKeys: true,
+        emitErrorOnExtraKeys: false,
+      });
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("'brand.🎉'"));
+    },
+  );
 
   it(`GIVEN NO_COLOR is not set
       WHEN a message with emoji is logged

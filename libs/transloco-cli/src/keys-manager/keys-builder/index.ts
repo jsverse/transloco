@@ -1,4 +1,4 @@
-import { style } from '../../utils/style';
+import { decoration, style } from '../../utils/style';
 import { setConfig } from '../config';
 import { messages } from '../messages';
 import { Config } from '../types';
@@ -16,21 +16,29 @@ export async function buildTranslationFiles(inlineConfig: Config) {
   setConfig(config);
 
   logger.log(
-    style('underline', `\n${messages.startBuild(config.langs.length)} 👷🏗\n`),
+    style(
+      'underline',
+      `\n${messages.startBuild(config.langs.length)}${decoration(' 👷🏗')}\n`,
+    ),
   );
-  logger.startSpinner(`${messages.extract} 🗝`);
+  logger.startSpinner(`${messages.extract}${decoration(' 🗝')}`);
 
   const result = buildKeys(config);
   const { scopeToKeys, fileCount } = result;
 
-  logger.success(`${messages.extract} 🗝`);
+  logger.success(`${messages.extract}${decoration(' 🗝')}`);
 
   let keysFound = 0;
   for (const [_, scopeKeys] of Object.entries(scopeToKeys)) {
     keysFound += countKeys(scopeKeys as object);
   }
 
-  logger.log(style('blue', 'ℹ', messages.keysFound(keysFound, fileCount)));
+  logger.log(
+    style(
+      'blue',
+      `${decoration('ℹ ')}${messages.keysFound(keysFound, fileCount)}`,
+    ),
+  );
 
   await createTranslationFiles({
     scopeToKeys,

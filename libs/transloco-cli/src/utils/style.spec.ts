@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { isNoColor, stripEmoji, style, styleError } from './style';
+import { decoration, isNoColor, style, styleError } from './style';
 
 const red = (text: string) => `\u001B[31m${text}\u001B[39m`;
 
@@ -150,43 +150,20 @@ describe('style', () => {
     });
   });
 
-  describe('stripEmoji', () => {
-    it(`GIVEN emoji around and inside a text
-        WHEN they are stripped
-        THEN the words and line breaks stay, without stray spaces`, () => {
-      expect(stripEmoji('\n🎉 No missing keys 🎉\n')).toBe(
-        '\nNo missing keys\n',
-      );
-      expect(stripEmoji('⚠️  Something went wrong')).toBe(
-        'Something went wrong',
-      );
-      expect(stripEmoji('Extracting 🗝')).toBe('Extracting');
-      expect(stripEmoji('👷🏗 Building')).toBe('Building');
-    });
+  describe('decoration', () => {
+    it.each(['1', '', undefined])(
+      'preserves CLI decorations only when NO_COLOR is unset (%j)',
+      (value) => {
+        vi.stubEnv('NO_COLOR', value);
+        const prefix = '🕵 🔎 ';
+        const suffix = ' 🗂';
+        const text = '/tmp/project-🎉/i18n/©™®  en.json\r\n';
 
-    it(`GIVEN a plain table, paths and intentional whitespace
-        WHEN emoji are stripped
-        THEN all existing whitespace is preserved`, () => {
-      const text = '  file  name\t| extra  |  \r\nnext\t  value  \n';
-      expect(stripEmoji(text)).toBe(text);
-    });
-
-    it(`GIVEN text-presentation symbols in paths and keys
-        WHEN emoji are stripped
-        THEN text symbols are preserved`, () => {
-      const text = 'brand.Acme™ ©2027 registered® ♥';
-      expect(stripEmoji(text)).toBe(text);
-      expect(stripEmoji('🎉 brand.Acme™ ©2027 registered® ♥')).toBe(text);
-      expect(stripEmoji('©️ ™️ © ™')).toBe('© ™');
-    });
-
-    it(`GIVEN decorative emoji next to preserved whitespace
-        WHEN the emoji and their separators are removed
-        THEN unrelated indentation and separators remain`, () => {
-      expect(stripEmoji('  🎉 file  name 🎉  \r\nleft\t🎉  right')).toBe(
-        '  file  name  \r\nleft\tright',
-      );
-    });
+        expect(decoration(prefix) + text + decoration(suffix)).toBe(
+          value === undefined ? prefix + text + suffix : text,
+        );
+      },
+    );
   });
 
   describe('with nothing forcing colours either way', () => {

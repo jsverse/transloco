@@ -1,3 +1,4 @@
+import { decoration } from '../../utils/style';
 import { messages } from '../messages';
 import { Config, ScopeMap } from '../types';
 import { getLogger } from '../utils/logger';
@@ -59,9 +60,11 @@ export async function createTranslationFiles({
   const newFiles = actions.filter((action) => action.type === 'new');
 
   if (newFiles.length) {
-    logger.success(`${messages.creatingFiles} 🗂`);
+    logger.success(`${messages.creatingFiles}${decoration(' 🗂')}`);
     logger.log(newFiles.map((action) => action.path).join('\n'));
   }
 
-  logger.log(`\n              🌵 ${messages.done} 🌵`);
+  logger.log(
+    `\n              ${decoration('🌵 ')}${messages.done}${decoration(' 🌵')}`,
+  );
 }

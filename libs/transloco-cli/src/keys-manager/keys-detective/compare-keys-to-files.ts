@@ -1,5 +1,6 @@
 import { flatten, unflatten } from 'flat';
 
+import { decoration } from '../../utils/style';
 import { messages } from '../messages';
 import { Config, ScopeMap } from '../types';
 import { readFile, writeFile } from '../utils/file.utils';
@@ -43,7 +44,7 @@ export function compareKeysToFiles({
   scopePathMap = {},
 }: CompareKeysOptions) {
   const logger = getLogger();
-  logger.startSpinner(`${messages.checkMissing} ✨`);
+  logger.startSpinner(`${messages.checkMissing}${decoration(' ✨')}`);
 
   const diffsPerLang: Record<
     string,
@@ -145,7 +146,7 @@ export function compareKeysToFiles({
     }
   }
 
-  logger.success(`${messages.checkMissing} ✨`);
+  logger.success(`${messages.checkMissing}${decoration(' ✨')}`);
 
   const langs = Object.keys(diffsPerLang).filter((lang) => {
     const { missing, extra } = diffsPerLang[lang];

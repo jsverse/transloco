@@ -12,31 +12,12 @@ export function isNoColor() {
   return process.env.NO_COLOR !== undefined;
 }
 
-// Default emoji presentation, explicit emoji selectors, and the CLI's bare
-// key/building decorations. Preserve text symbols such as ©, ®, and ™.
-const decorativeEmoji = String.raw`(?:\p{Emoji_Presentation}|[🗝🏗]|\p{Extended_Pictographic}\uFE0F)[\p{Emoji_Modifier}\uFE0F]*(?:\u200D\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F]*)*`;
-
-/** Removes decorative emoji and their adjacent separators without reformatting text. */
-export function stripEmoji(text: string) {
-  return text.replace(
-    new RegExp(
-      String.raw`(?<![ \t])([ \t]*)${decorativeEmoji}(?:[ \t]*${decorativeEmoji})*([ \t]*)`,
-      'gu',
-    ),
-    (match, before: string, after: string, offset: number) => {
-      const startOfLine =
-        offset === 0 || /[\r\n]/.test(text.charAt(offset - 1));
-      const end = offset + match.length;
-      const endOfLine = end === text.length || /[\r\n]/.test(text.charAt(end));
-
-      // Keep indentation at the start and padding after a trailing emoji.
-      if (startOfLine) return before;
-      if (endOfLine) return after;
-
-      // Keep one existing separator, including intentional spaces or tabs.
-      return before || after;
-    },
-  );
+/**
+ * Returns a CLI-owned decoration including its separators, or nothing in
+ * plain mode. Never pass user text here: paths and keys are data.
+ */
+export function decoration(text: string) {
+  return isNoColor() ? '' : text;
 }
 
 /**
