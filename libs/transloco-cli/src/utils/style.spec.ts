@@ -171,6 +171,15 @@ describe('style', () => {
       expect(stripEmoji(text)).toBe(text);
     });
 
+    it(`GIVEN text-presentation symbols in paths and keys
+        WHEN emoji are stripped
+        THEN text symbols are preserved`, () => {
+      const text = 'brand.Acme™ ©2027 registered® ♥';
+      expect(stripEmoji(text)).toBe(text);
+      expect(stripEmoji('🎉 brand.Acme™ ©2027 registered® ♥')).toBe(text);
+      expect(stripEmoji('©️ ™️ © ™')).toBe('© ™');
+    });
+
     it(`GIVEN decorative emoji next to preserved whitespace
         WHEN the emoji and their separators are removed
         THEN unrelated indentation and separators remain`, () => {

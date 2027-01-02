@@ -12,10 +12,17 @@ export function isNoColor() {
   return process.env.NO_COLOR !== undefined;
 }
 
+// Default emoji presentation, explicit emoji selectors, and the CLI's bare
+// key/building decorations. Preserve text symbols such as ©, ®, and ™.
+const decorativeEmoji = String.raw`(?:\p{Emoji_Presentation}|[🗝🏗]|\p{Extended_Pictographic}\uFE0F)[\p{Emoji_Modifier}\uFE0F]*(?:\u200D\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F]*)*`;
+
 /** Removes decorative emoji and their adjacent separators without reformatting text. */
 export function stripEmoji(text: string) {
   return text.replace(
-    /(?<![ \t])([ \t]*)\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*(?:[ \t]+\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*)*([ \t]*)/gu,
+    new RegExp(
+      String.raw`(?<![ \t])([ \t]*)${decorativeEmoji}(?:[ \t]*${decorativeEmoji})*([ \t]*)`,
+      'gu',
+    ),
     (match, before: string, after: string, offset: number) => {
       const startOfLine =
         offset === 0 || /[\r\n]/.test(text.charAt(offset - 1));
