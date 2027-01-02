@@ -1,5 +1,3 @@
-import { isNoColor } from '../utils/style';
-
 import { Config } from './types';
 
 export const optionDefinitions = [
@@ -119,9 +117,7 @@ export const commandSpecificOptions: Record<string, Config['command']> = {
 
 export const sections = [
   {
-    header: isNoColor()
-      ? 'Transloco Keys Manager'
-      : '🔥 Transloco Keys Manager',
+    header: '🔥 Transloco Keys Manager',
     content: 'Extract and find missing keys',
   },
   {

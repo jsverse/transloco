@@ -49,13 +49,17 @@ const config = commandLineArgs(optionDefinitions, {
 const { help } = config;
 
 if (help) {
-  const usage = commandLineUsage(sections);
-  // Don't delete, it's the help menu
-  console.log(
-    process.env.NO_COLOR !== undefined
-      ? stripVTControlCharacters(usage)
-      : usage,
+  const noColor = process.env.NO_COLOR !== undefined;
+  const usage = commandLineUsage(
+    noColor
+      ? sections.map((section) => ({
+          ...section,
+          header: section.header.replace(/^🔥 /, ''),
+        }))
+      : sections,
   );
+  // Don't delete, it's the help menu
+  console.log(noColor ? stripVTControlCharacters(usage) : usage);
   process.exit();
 }
 
