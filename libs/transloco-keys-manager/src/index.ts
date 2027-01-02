@@ -2,6 +2,8 @@
 // Ends the process on a Node.js the CLI does not support, before anything else loads.
 // Static on purpose, it is what runs first; the rest of the CLI is imported below.
 import '@jsverse/transloco-cli/internal/node-check';
+import { stripVTControlCharacters } from 'node:util';
+
 import commandLineArgs from 'command-line-args';
 import commandLineUsage from 'command-line-usage';
 import type { Config } from '@jsverse/transloco-cli/internal/keys-manager';
@@ -49,7 +51,11 @@ const { help } = config;
 if (help) {
   const usage = commandLineUsage(sections);
   // Don't delete, it's the help menu
-  console.log(usage);
+  console.log(
+    process.env.NO_COLOR !== undefined
+      ? stripVTControlCharacters(usage)
+      : usage,
+  );
   process.exit();
 }
 

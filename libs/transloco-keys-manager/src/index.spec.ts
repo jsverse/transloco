@@ -36,6 +36,7 @@ describe('transloco-keys-manager bin', () => {
   afterEach(() => {
     process.argv = originalArgv;
     process.noDeprecation = originalNoDeprecation;
+    vi.unstubAllEnvs();
   });
 
   async function runBin(...args: string[]) {
@@ -128,6 +129,28 @@ describe('transloco-keys-manager bin', () => {
     );
     expect(exit).toHaveBeenCalledExactlyOnceWith();
   });
+
+  it.each(['1', ''])(
+    `GIVEN NO_COLOR is %j and FORCE_COLOR is set
+     WHEN the bin renders help
+     THEN the usage contains no ANSI escape sequences`,
+    async (value) => {
+      vi.stubEnv('NO_COLOR', value);
+      vi.stubEnv('FORCE_COLOR', '1');
+      const exit = vi
+        .spyOn(process, 'exit')
+        .mockImplementation(() => undefined as never);
+
+      await runBin('extract', '--help');
+
+      const usage = vi.mocked(console.log).mock.calls[0][0];
+      expect(usage).toContain('Transloco Keys Manager');
+      expect(usage).toContain('--add-missing-keys');
+      expect(usage).not.toContain('🔥');
+      expect(usage).not.toContain('\u001b');
+      expect(exit).toHaveBeenCalledExactlyOnceWith();
+    },
+  );
 
   it.each([
     [['extract', '--langs', 'en'], 'transloco extract'],
