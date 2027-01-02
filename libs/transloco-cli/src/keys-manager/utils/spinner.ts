@@ -2,10 +2,8 @@ import { styleText } from 'node:util';
 
 import yoctoSpinner from 'yocto-spinner';
 
-import { isNoColor } from '../../utils/style';
-
 export interface Spinner {
-  /** Ends the step with a success prefix and the text. Works after the spinner stopped as well. */
+  /** Ends the step with a check mark and the text. Works after the spinner stopped as well. */
   succeed(text: string): void;
 }
 
@@ -120,12 +118,12 @@ function showCursorWhenAborted() {
  *
  * A colour-capable terminal gets an animated spinner. With NO_COLOR, or in
  * a pipe or CI log, a step gets a line starting with `- `. Success uses an
- * ASCII prefix with NO_COLOR and the existing check mark otherwise.
+ * uncoloured check mark with NO_COLOR.
  */
 export function startSpinner(text: string): Spinner {
   let spinner: ReturnType<typeof yoctoSpinner> | undefined;
 
-  if (!isNoColor() && isInteractive()) {
+  if (process.env.NO_COLOR === undefined && isInteractive()) {
     showCursorWhenAborted();
     // Its own handling of signals ends with the step, and a signal sent during
     // the step would be lost with it.
@@ -142,8 +140,8 @@ export function startSpinner(text: string): Spinner {
 
   return {
     succeed(text) {
-      const successSymbol = isNoColor()
-        ? 'OK'
+      const successSymbol = process.env.NO_COLOR !== undefined
+        ? mark
         : styleText('green', mark, { stream });
       const line = `${successSymbol} ${text}`;
 

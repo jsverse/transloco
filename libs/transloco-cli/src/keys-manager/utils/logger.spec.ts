@@ -28,7 +28,7 @@ describe('keys-manager logger', () => {
   it.each(['1', ''])(
     `GIVEN NO_COLOR is %j and FORCE_COLOR is set
       WHEN a spinner step succeeds
-      THEN both messages have plain ASCII prefixes`,
+      THEN both messages are uncoloured`,
     (value) => {
       vi.stubEnv('NO_COLOR', value);
       vi.stubEnv('FORCE_COLOR', '1');
@@ -40,7 +40,10 @@ describe('keys-manager logger', () => {
       getLogger().success('🎉 Done');
 
       expect(stderr).toHaveBeenNthCalledWith(1, '- Extracting\n');
-      expect(stderr).toHaveBeenNthCalledWith(2, 'OK Done\n');
+      expect(stderr).toHaveBeenNthCalledWith(
+        2,
+        expect.stringMatching(/^[✔√] Done\n$/),
+      );
     },
   );
 
