@@ -25,6 +25,25 @@ describe('keys-manager logger', () => {
     },
   );
 
+  it.each(['1', ''])(
+    `GIVEN NO_COLOR is %j and FORCE_COLOR is set
+      WHEN a spinner step succeeds
+      THEN both messages have plain ASCII prefixes`,
+    (value) => {
+      vi.stubEnv('NO_COLOR', value);
+      vi.stubEnv('FORCE_COLOR', '1');
+      const stderr = vi
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+
+      getLogger().startSpinner('Extracting 🗝');
+      getLogger().success('🎉 Done');
+
+      expect(stderr).toHaveBeenNthCalledWith(1, '- Extracting\n');
+      expect(stderr).toHaveBeenNthCalledWith(2, 'OK Done\n');
+    },
+  );
+
   it(`GIVEN NO_COLOR is not set
       WHEN a message with emoji is logged
       THEN it is printed as it is`, () => {
