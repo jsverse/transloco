@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
 import debug from 'debug';
 
 import { devlog, getLogger } from './logger';
